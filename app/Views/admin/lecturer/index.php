@@ -48,41 +48,80 @@ include __DIR__ . '/../components/sidebar.php';
                             <div class="modal-dialog modal-dialog-centered">
                                 <form action="index.php?controller=lecturer&action=store" method="POST"
                                     class="modal-content">
+
+                                    <!-- HEADER -->
                                     <div class="modal-header">
-                                        <h2 class="modal-title fs-5" id="addModalLabel">Tambah Dosen</h2>
+                                        <h2 class="modal-title fs-5" id="addModalLabel">
+                                            Tambah Daftar Dosen
+                                        </h2>
+
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"
                                             aria-label="Close"></button>
                                     </div>
+
+                                    <!-- BODY -->
                                     <div class="modal-body">
+
                                         <?php if (!empty($flash) && ($flash['target'] ?? '') === 'add'): ?>
                                             <div class="alert <?= $flash['type'] === 'error' ? 'alert-danger' : 'alert-success' ?> alert-dismissible fade show"
                                                 role="alert">
+
                                                 <?= htmlspecialchars($flash['message']); ?>
+
                                                 <button type="button" class="btn-close" data-bs-dismiss="alert"
                                                     aria-label="Close"></button>
                                             </div>
                                         <?php endif; ?>
 
+                                        <!-- KODE DOSEN -->
                                         <div class="mb-3">
-                                            <label class="col-form-label" for="kode">Kode Dosen:</label>
+                                            <label class="col-form-label" for="kode">
+                                                Kode Dosen
+                                            </label>
+
                                             <input type="text" class="form-control" id="kode" name="kode"
-                                                placeholder="Contoh: BS" maxlength="9"
+                                                placeholder="Masukkan kode dosen" maxlength="20"
                                                 value="<?= htmlspecialchars($flash['old']['kode'] ?? ''); ?>" required>
                                         </div>
 
+                                        <!-- NAMA DOSEN -->
                                         <div class="mb-3">
-                                            <label class="col-form-label" for="name">Nama Dosen:</label>
+                                            <label class="col-form-label" for="name">
+                                                Nama Dosen
+                                            </label>
+
                                             <input type="text" class="form-control" id="name" name="name"
-                                                placeholder="Contoh: Budi Santoso, S.Kom., M.Kom." maxlength="100"
+                                                placeholder="Masukkan nama dosen" maxlength="100"
                                                 value="<?= htmlspecialchars($flash['old']['name'] ?? ''); ?>" required>
                                         </div>
+
+                                        <!-- NOMOR HP -->
+                                        <div class="mb-3">
+                                            <label class="col-form-label" for="nomor_hp">
+                                                Nomor HP
+                                            </label>
+
+                                            <input type="tel" class="form-control" id="nomor_hp" name="nomor_hp"
+                                                placeholder="Masukkan nomor HP / WhatsApp" maxlength="15"
+                                                pattern="[0-9+\-\s]{8,15}"
+                                                title="Masukkan nomor HP dengan format yang benar"
+                                                value="<?= htmlspecialchars($flash['old']['nomor_hp'] ?? ''); ?>"
+                                                required>
+                                        </div>
+
                                     </div>
 
+                                    <!-- FOOTER -->
                                     <div class="modal-footer">
-                                        <button type="button" class="btn btn-light"
-                                            data-bs-dismiss="modal">Batal</button>
-                                        <button type="submit" class="btn btn-primary">Simpan</button>
+                                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">
+                                            Batal
+                                        </button>
+
+                                        <button type="submit" class="btn btn-primary">
+                                            Simpan
+                                        </button>
                                     </div>
+
                                 </form>
                             </div>
                         </div>
@@ -169,36 +208,58 @@ include __DIR__ . '/../components/sidebar.php';
                             <tr>
                                 <th>Kode Dosen</th>
                                 <th>Nama Dosen</th>
+                                <th>Nomor HP</th>
                                 <th class="text-center" style="width: 170px;">Aksi</th>
                             </tr>
                         </thead>
+
                         <tbody>
                             <?php if (!empty($lecturers)): ?>
                                 <?php foreach ($lecturers as $item): ?>
                                     <tr>
+                                        <!-- KODE DOSEN -->
                                         <td>
                                             <?= htmlspecialchars($item['kode']); ?>
                                         </td>
+
+                                        <!-- NAMA DOSEN -->
                                         <td>
                                             <?= htmlspecialchars($item['name']); ?>
                                         </td>
+
+                                        <!-- NOMOR HP -->
+                                        <td>
+                                            <?= htmlspecialchars($item['nomor_hp'] ?? '-'); ?>
+                                        </td>
+
+                                        <!-- AKSI -->
                                         <td class="text-center">
+
+                                            <!-- EDIT -->
                                             <button type="button" class="btn btn-sm btn-outline-warning text-dark me-1"
                                                 data-bs-toggle="modal" data-bs-target="#editModal"
                                                 data-id="<?= htmlspecialchars($item['id']); ?>"
                                                 data-kode="<?= htmlspecialchars($item['kode']); ?>"
                                                 data-name="<?= htmlspecialchars($item['name']); ?>">
-                                                <i class="bi bi-pencil-square me-1"></i>Edit
+
+                                                <i class="bi bi-pencil-square me-1"></i>
+                                                Edit
                                             </button>
 
+                                            <!-- HAPUS -->
                                             <form action="index.php?controller=lecturer&action=delete" method="POST"
                                                 class="d-inline"
                                                 onsubmit="return confirm('Apakah Anda yakin ingin menghapus data dosen ini?')">
+
                                                 <input type="hidden" name="id" value="<?= htmlspecialchars($item['id']); ?>">
+
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">
-                                                    <i class="bi bi-trash3 me-1"></i>Hapus
+
+                                                    <i class="bi bi-trash3 me-1"></i>
+                                                    Hapus
                                                 </button>
                                             </form>
+
                                         </td>
                                     </tr>
                                 <?php endforeach; ?>
@@ -206,7 +267,6 @@ include __DIR__ . '/../components/sidebar.php';
                         </tbody>
                     </table>
                 </div>
-
             </div>
         </div>
 
@@ -235,23 +295,23 @@ include __DIR__ . '/../components/sidebar.php';
                         layout: {
                             topStart: {
                                 buttons: [
-                                    { 
-                                        extend: "copy", 
+                                    {
+                                        extend: "copy",
                                         text: '<i class="bi bi-clipboard me-1"></i>Copy',
                                         exportOptions: { columns: ':not(:last-child)' }
                                     },
-                                    { 
-                                        extend: "excel", 
+                                    {
+                                        extend: "excel",
                                         text: '<i class="bi bi-file-earmark-excel me-1"></i>Excel',
                                         exportOptions: { columns: ':not(:last-child)' }
                                     },
-                                    { 
-                                        extend: "pdf", 
+                                    {
+                                        extend: "pdf",
                                         text: '<i class="bi bi-file-earmark-pdf me-1"></i>PDF',
                                         exportOptions: { columns: ':not(:last-child)' }
                                     },
-                                    { 
-                                        extend: "print", 
+                                    {
+                                        extend: "print",
                                         text: '<i class="bi bi-printer me-1"></i>Print',
                                         exportOptions: { columns: ':not(:last-child)' }
                                     }
