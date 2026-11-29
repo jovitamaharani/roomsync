@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Ruang Kelas - SIKARA';
 $activePage = 'rooms';
 $basePath = $basePath ?? '../';
@@ -6,6 +6,7 @@ $basePath = $basePath ?? '../';
 // ---------- Data dari hub ----------
 $rooms = $rooms ?? [];
 $stats = $stats ?? ['total' => 0, 'kosong' => 0, 'terpakai' => 0];
+$filterDate = $filterDate ?? '';
 
 // ---------- Jadwal mingguan untuk modal "Cek Jadwal" ----------
 // Diambil lewat model Room. Sengaja tidak memakai model/controller/view Jadwal.
@@ -23,9 +24,50 @@ if (isset($roomModel) && method_exists($roomModel, 'getWeeklySchedules')) {
   $scheduleError = 'Data jadwal belum tersedia';
 }
 
-// ---------- Pilihan lantai diambil dari data ----------
+// ---------- Pilihan lantai & kelas diambil dari data ----------
 $floors = array_values(array_unique(array_map('intval', array_column($rooms, 'floor'))));
 sort($floors);
+
+$classes = [];
+if (isset($roomModel) && method_exists($roomModel, 'getActiveClasses')) {
+  try {
+    $classes = $roomModel->getActiveClasses();
+  } catch (Throwable $e) {
+    error_log('[user/rooms] getActiveClasses gagal: ' . $e->getMessage());
+  }
+}
+if (empty($classes)) {
+  foreach ($roomSchedules as $list) {
+    foreach ($list as $s) {
+      if (!empty($s['classroom'])) {
+        $classes[] = $s['classroom'];
+      }
+    }
+  }
+  foreach ($rooms as $r) {
+    if (!empty($r['current_class'])) {
+      $classes[] = $r['current_class'];
+    }
+    if (!empty($r['booking_class'])) {
+      $classes[] = $r['booking_class'];
+    }
+  }
+  $classes = array_values(array_unique($classes));
+  natsort($classes);
+  $classes = array_values($classes);
+}
+
+$modeBadgeText = 'Status Saat Ini';
+if ($filterDate !== '') {
+  $dtBadge = DateTime::createFromFormat('Y-m-d', $filterDate);
+  if ($dtBadge) {
+    $hariPendek = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
+    $bulanPendek = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+    $dow = (int) $dtBadge->format('N');
+    $mon = (int) $dtBadge->format('n');
+    $modeBadgeText = 'Tanggal: ' . ($hariPendek[$dow] ?? '') . ', ' . $dtBadge->format('j') . ' ' . ($bulanPendek[$mon] ?? '') . ' ' . $dtBadge->format('Y');
+  }
+}
 
 // ---------- Fungsi bantu ----------
 $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
@@ -121,7 +163,7 @@ require_once __DIR__ . '/../components/navbar.php';
           <div class="stat-content">
             <span class="stat-label">TERPAKAI</span>
             <div class="stat-number text-red" id="statInUseRooms"><?= (int) ($stats['terpakai'] ?? 0) ?></div>
-            <span class="stat-sub">Perkuliahan Aktif</span>
+            <span class="stat-sub" id="statInUseSub"><?= $filterDate !== '' ? 'Terjadwal / Dibooking' : 'Perkuliahan Aktif' ?></span>
           </div>
         </div>
 
@@ -136,7 +178,7 @@ require_once __DIR__ . '/../components/navbar.php';
           <div class="stat-content">
             <span class="stat-label">KOSONG</span>
             <div class="stat-number text-green" id="statAvailableRooms"><?= (int) ($stats['kosong'] ?? 0) ?></div>
-            <span class="stat-sub">Siap Digunakan</span>
+            <span class="stat-sub" id="statAvailableSub"><?= $filterDate !== '' ? 'Kosong Sepanjang Hari' : 'Siap Digunakan' ?></span>
           </div>
         </div>
 
@@ -165,7 +207,12 @@ require_once __DIR__ . '/../components/navbar.php';
               <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
             </svg>
             <h3>Filter dan Penyaringan Ruang</h3>
+            <span id="filterModeBadge"
+              class="badge rounded-pill fw-semibold <?= $filterDate !== '' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-secondary border' ?>"
+              style="font-size: 10.5px;"><?= $esc($modeBadgeText) ?></span>
           </div>
+          <button type="button" id="btnResetFilters" class="btn btn-sm btn-outline-secondary"
+            onclick="app.resetFilters()">Reset</button>
         </div>
 
         <div class="filter-inputs-grid">
@@ -197,6 +244,23 @@ require_once __DIR__ . '/../components/navbar.php';
               <option value="GT35">&gt; 35 Mahasiswa</option>
             </select>
           </div>
+
+          <div class="filter-group">
+            <label for="filterKelas">Kelas Pengguna</label>
+            <select id="filterKelas" class="form-select" onchange="app.applyFilters()">
+              <option value="ALL">Semua Kelas</option>
+              <?php foreach ($classes as $cl): ?>
+                <option value="<?= $esc($cl) ?>"><?= $esc($cl) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+
+          <div class="filter-group">
+            <label for="filterTanggal">Tanggal</label>
+            <input type="date" id="filterTanggal" class="form-control" value="<?= $esc($filterDate) ?>"
+              onchange="app.handleDateChange(this.value)"
+              title="Pilih tanggal untuk melihat jadwal/penggunaan pada hari tertentu. Kosongkan untuk status saat ini.">
+          </div>
         </div>
 
         <!-- Tampilan cepat -->
@@ -226,6 +290,10 @@ require_once __DIR__ . '/../components/navbar.php';
       <div class="room-cards-grid" id="roomCardsGrid">
         <?php foreach ($rooms as $r):
           $status = strtolower($r['status'] ?? 'kosong');
+          $roomClasses = $r['classes'] ?? array_values(array_unique(array_filter([
+            $r['current_class'] ?? null,
+            $r['booking_class'] ?? null,
+          ])));
           $detailJson = htmlspecialchars(json_encode([
             'name' => $r['name'],
             'building' => $r['building'],
@@ -244,14 +312,19 @@ require_once __DIR__ . '/../components/navbar.php';
             'current_start' => !empty($r['current_start']) ? substr($r['current_start'], 0, 5) : null,
             'current_end' => !empty($r['current_end']) ? substr($r['current_end'], 0, 5) : null,
             'current_purpose' => $r['current_purpose'] ?? null,
+            'booking_class' => $r['booking_class'] ?? null,
             'free_from' => !empty($r['free_from']) ? substr($r['free_from'], 0, 5) : null,
             'free_until' => !empty($r['free_until']) ? substr($r['free_until'], 0, 5) : null,
+            'classes' => $roomClasses,
+            'date_sessions' => $r['date_sessions'] ?? null,
+            'filter_date' => $r['filter_date'] ?? null,
           ], JSON_UNESCAPED_UNICODE), ENT_QUOTES);
           ?>
           <article class="room-card" data-room-id="<?= $esc($r['id']) ?>" data-room="<?= $detailJson ?>"
             data-name="<?= $esc(mb_strtolower($r['name'] . ' ' . $r['building'] . ' ' . ($r['facilities'] ?? ''))) ?>"
             data-floor="<?= (int) $r['floor'] ?>" data-capacity="<?= (int) $r['capacity'] ?>"
-            data-status="<?= $esc(strtoupper($status)) ?>">
+            data-status="<?= $esc(strtoupper($status)) ?>"
+            data-classes="<?= $esc(json_encode($roomClasses, JSON_UNESCAPED_UNICODE)) ?>">
             <div class="card-image-wrap" data-bs-toggle="modal" data-bs-target="#modalRoomDetail">
               <?php if (!empty($r['image_path'])): ?>
                 <img src="<?= $esc($r['image_path']) ?>" alt="<?= $esc($r['name']) ?>" loading="lazy">
@@ -283,7 +356,32 @@ require_once __DIR__ . '/../components/navbar.php';
               };
               ?>
               <div class="card-occupancy-info <?= $esc($status) ?>">
-                <?php if ($status === 'terpakai'): ?>
+                <?php if ($filterDate !== ''): ?>
+                  <?php $sessions = $r['date_sessions'] ?? []; ?>
+                  <?php if ($status === 'terpakai' && !empty($sessions)):
+                    $first = $sessions[0];
+                    $extra = count($sessions) > 1 ? ' (+' . (count($sessions) - 1) . ' sesi lain)' : '';
+                    $subParts = array_filter([
+                      $first['lecturer'] ?? '',
+                      $first['classroom'] ?? '',
+                      $fmt($first['start'] ?? '') . ' - ' . $fmt($first['end'] ?? '') . ' WIB',
+                    ]);
+                    ?>
+                    <div class="occupancy-title">
+                      <span class="card-status-dot red"></span>
+                      <span><?= $first['type'] === 'booking'
+                        ? 'Dibooking : ' . $esc($first['purpose'] ?? 'Peminjaman Ruang')
+                        : 'Terjadwal : ' . $esc($first['course'] ?? '-') ?></span>
+                    </div>
+                    <div class="occupancy-detail-sub"><?= $esc(implode(' • ', $subParts) . $extra) ?></div>
+                  <?php else: ?>
+                    <div class="occupancy-title">
+                      <span class="card-status-dot green"></span>
+                      <span>Tidak Ada Jadwal pada Tanggal Ini</span>
+                    </div>
+                    <div class="occupancy-detail-sub">07.00 - 17.30 WIB</div>
+                  <?php endif; ?>
+                <?php elseif ($status === 'terpakai'): ?>
 
                   <?php if (!empty($r['current_course'])): ?>
                     <div class="occupancy-title">
@@ -300,7 +398,9 @@ require_once __DIR__ . '/../components/navbar.php';
                       <span class="card-status-dot red"></span>
                       <span>Saat Aktif : Dipinjam</span>
                     </div>
-                    <div class="occupancy-detail-sub"><?= $esc($r['current_purpose']) ?></div>
+                    <div class="occupancy-detail-sub">
+                      <?= $esc($r['current_purpose']) ?><?= !empty($r['booking_class']) ? ' • ' . $esc($r['booking_class']) : '' ?>
+                    </div>
 
                   <?php else: ?>
                     <div class="occupancy-title">
@@ -312,8 +412,6 @@ require_once __DIR__ . '/../components/navbar.php';
                 <?php elseif ($status === 'kosong'): ?>
                   <?php
                   [$from, $until] = $freeRange($roomSchedules[$r['id']] ?? []);
-                  $fmt = function ($t) {
-                    return str_replace(':', '.', substr($t, 0, 5)); };
                   ?>
                   <div class="occupancy-title">
                     <span class="card-status-dot green"></span>

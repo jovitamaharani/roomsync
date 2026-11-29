@@ -209,4 +209,110 @@ class Schedule
         $stmt->execute();
         return $stmt->rowCount() > 0;
     }
+
+    public function bulkImport(array $rows): array
+    {
+        $inserted = 0;
+        $errors = [];
+
+        // 1. Pre-load map courses (nama -> id)
+        $courseMap = [];
+        foreach ($this->fetchAll("SELECT id, name FROM courses") as $c) {
+            $courseMap[strtolower(trim($c['name']))] = $c['id'];
+        }
+
+        // Pre-load map lecturers (nama atau kode -> id)
+        $lecturerMap = [];
+        foreach ($this->fetchAll("SELECT id, kode, name FROM lecturers") as $l) {
+            $lecturerMap[strtolower(trim($l['name']))] = $l['id'];
+            if (!empty($l['kode'])) {
+                $lecturerMap[strtolower(trim($l['kode']))] = $l['id'];
+            }
+        }
+
+        // Pre-load map student_class (prioritaskan tahun ajaran aktif / terbaru)
+        $classMap = [];
+        $classes = $this->fetchAll(
+            "SELECT sc.id, sc.name, ay.name AS ay_name
+             FROM student_class sc
+             JOIN academic_years ay ON ay.id = sc.academic_year_id
+             ORDER BY ay.is_active DESC, ay.name DESC"
+        );
+        foreach ($classes as $sc) {
+            $baseKey = strtolower(trim($sc['name']));
+            if (!isset($classMap[$baseKey])) {
+                $classMap[$baseKey] = $sc['id'];
+            }
+            $fullKey = strtolower(trim($sc['name'] . ' (' . $sc['ay_name'] . ')'));
+            $classMap[$fullKey] = $sc['id'];
+        }
+
+        // Pre-load map rooms (hanya yang aktif)
+        $roomMap = [];
+        foreach ($this->fetchAll("SELECT id, name FROM rooms WHERE is_active = TRUE") as $r) {
+            $roomMap[strtolower(trim($r['name']))] = $r['id'];
+        }
+
+        $insertStmt = $this->conn->prepare(
+            "INSERT INTO " . $this->table . "
+             (semester, day_of_week, start_time, end_time, course_id, lecturer_id, student_class_id, room_id)
+             VALUES
+             (:semester, :day_of_week, :start_time, :end_time, :course_id, :lecturer_id, :student_class_id, :room_id)"
+        );
+
+        foreach ($rows as $i => $d) {
+            $lineNo = $d['line_no'] ?? ($i + 2);
+
+            $courseId = $courseMap[strtolower(trim($d['course']))] ?? null;
+            if (!$courseId) {
+                $errors[] = "Baris {$lineNo}: Mata kuliah \"{$d['course']}\" tidak ditemukan.";
+                continue;
+            }
+
+            $lecturerId = $lecturerMap[strtolower(trim($d['lecturer']))] ?? null;
+            if (!$lecturerId) {
+                $errors[] = "Baris {$lineNo}: Dosen \"{$d['lecturer']}\" tidak ditemukan.";
+                continue;
+            }
+
+            $classId = $classMap[strtolower(trim($d['kelas']))] ?? null;
+            if (!$classId) {
+                $errors[] = "Baris {$lineNo}: Kelas \"{$d['kelas']}\" tidak ditemukan.";
+                continue;
+            }
+
+            $roomId = $roomMap[strtolower(trim($d['room']))] ?? null;
+            if (!$roomId) {
+                $errors[] = "Baris {$lineNo}: Ruang \"{$d['room']}\" tidak ditemukan atau tidak aktif.";
+                continue;
+            }
+
+            $payload = [
+                'semester' => $d['semester'],
+                'day_of_week' => $d['day_of_week'],
+                'start_time' => $d['start_time'],
+                'end_time' => $d['end_time'],
+                'course_id' => $courseId,
+                'lecturer_id' => $lecturerId,
+                'student_class_id' => $classId,
+                'room_id' => $roomId,
+            ];
+
+            $conflicts = $this->findConflicts($payload);
+            if ($conflicts) {
+                $errors[] = "Baris {$lineNo}: " . implode(' ', $conflicts);
+                continue;
+            }
+
+            try {
+                $this->bindData($insertStmt, $payload);
+                $insertStmt->execute();
+                $inserted++;
+            } catch (PDOException $e) {
+                $errors[] = "Baris {$lineNo}: Gagal disimpan (" . $e->getMessage() . ").";
+            }
+        }
+
+        return ['inserted' => $inserted, 'errors' => $errors];
+    }
 }

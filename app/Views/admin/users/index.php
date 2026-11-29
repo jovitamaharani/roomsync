@@ -181,6 +181,11 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap">
+                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                            data-bs-target="#modalImportUsers">
+                            <i class="bi bi-file-earmark-excel me-1"></i>
+                            Impor Excel
+                        </button>
                         <button type="button"
                             class="btn btn-primary"
                             data-bs-toggle="modal"
@@ -449,6 +454,37 @@ include __DIR__ . '/../../admin/components/sidebar.php';
 
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL IMPOR PENGGUNA -->
+    <div class="modal fade" id="modalImportUsers" tabindex="-1" aria-labelledby="modalImportUsersLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form action="index.php?controller=users&action=import" method="POST" enctype="multipart/form-data"
+                class="modal-content">
+                <input type="hidden" name="csrf_token" value="<?= $h(Auth::csrfToken()); ?>">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalImportUsersLabel">Impor Data Pengguna</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2">
+                        Gunakan template resmi agar format kolom sesuai.
+                        <a href="assets/templates/template_pengguna.xlsx" class="fw-bold alert-link" download>Unduh
+                            Template</a>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="importUsersFile">Pilih Berkas (.xlsx / .csv):</label>
+                        <input type="file" class="form-control" id="importUsersFile" name="file"
+                            accept=".xlsx, .xls, .csv" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Unggah &amp; Impor</button>
+                </div>
+            </form>
         </div>
     </div>
 

@@ -57,8 +57,13 @@ include __DIR__ . '/../components/sidebar.php';
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                            data-bs-target="#modalImportClass">
+                            <i class="bi bi-file-earmark-excel me-1"></i>
+                            Impor Excel
+                        </button>
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal"
-                                data-bs-target="#modalTambahClass" <?= $canAdd ? '' : 'disabled'; ?>>
+                            data-bs-target="#modalTambahClass" <?= $canAdd ? '' : 'disabled'; ?>>
                             <i class="bi bi-plus-lg me-1"></i>
                             Tambah Kelas
                         </button>
@@ -85,11 +90,11 @@ include __DIR__ . '/../components/sidebar.php';
                         <tbody>
                             <?php foreach ($classes as $item):
                                 $payload = [
-                                    'id'               => $item['id'],
+                                    'id' => $item['id'],
                                     'academic_year_id' => $item['academic_year_id'],
-                                    'name'             => $item['name'],
+                                    'name' => $item['name'],
                                 ];
-                            ?>
+                                ?>
                                 <tr>
                                     <td><span class="fw-semibold text-dark"><?= $h($item['name']); ?></span></td>
                                     <td data-order="<?= $h($item['academic_year']); ?>">
@@ -106,9 +111,8 @@ include __DIR__ . '/../components/sidebar.php';
                                             <i class="bi bi-pencil-square me-1"></i>Edit
                                         </button>
 
-                                        <button type="button" class="btn btn-sm btn-outline-danger"
-                                            data-bs-toggle="modal" data-bs-target="#modalHapusClass"
-                                            data-id="<?= $h($item['id']); ?>"
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                            data-bs-target="#modalHapusClass" data-id="<?= $h($item['id']); ?>"
                                             data-label="<?= $h($item['name'] . ' (' . $item['academic_year'] . ')'); ?>">
                                             <i class="bi bi-trash3 me-1"></i>Hapus
                                         </button>
@@ -125,7 +129,8 @@ include __DIR__ . '/../components/sidebar.php';
     </section>
 
     <!-- MODAL TAMBAH KELAS -->
-    <div class="modal fade" id="modalTambahClass" tabindex="-1" aria-labelledby="modalTambahClassLabel" aria-hidden="true">
+    <div class="modal fade" id="modalTambahClass" tabindex="-1" aria-labelledby="modalTambahClassLabel"
+        aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" action="index.php?controller=student_class&action=store" method="POST">
                 <div class="modal-header">
@@ -164,7 +169,8 @@ include __DIR__ . '/../components/sidebar.php';
     </div>
 
     <!-- MODAL HAPUS KELAS -->
-    <div class="modal fade" id="modalHapusClass" tabindex="-1" aria-labelledby="modalHapusClassLabel" aria-hidden="true">
+    <div class="modal fade" id="modalHapusClass" tabindex="-1" aria-labelledby="modalHapusClassLabel"
+        aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <form class="modal-content" action="index.php?controller=student_class&action=delete" method="POST">
                 <input type="hidden" id="hapusClassId" name="id">
@@ -173,12 +179,46 @@ include __DIR__ . '/../components/sidebar.php';
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
                 <div class="modal-body">
-                    <p class="mb-2">Apakah Anda yakin ingin menghapus kelas <strong id="hapusClassName">ini</strong>?</p>
-                    <p class="text-danger small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Tindakan ini tidak dapat dibatalkan.</p>
+                    <p class="mb-2">Apakah Anda yakin ingin menghapus kelas <strong id="hapusClassName">ini</strong>?
+                    </p>
+                    <p class="text-danger small mb-0"><i class="bi bi-exclamation-triangle me-1"></i>Tindakan ini tidak
+                        dapat dibatalkan.</p>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Batal</button>
                     <button type="submit" class="btn btn-danger">Hapus</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<!-- MODAL IMPORT EXCEL -->
+    <div class="modal fade" id="modalImportClass" tabindex="-1" aria-labelledby="modalImportStudentClassLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form action="index.php?controller=student_class&action=import" method="POST" enctype="multipart/form-data"
+                class="modal-content">
+                <input type="hidden" name="csrf_token" value="<?= $h(Auth::csrfToken()); ?>">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalImportStudentClassLabel">Impor Data Kelas</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2">
+                        Gunakan template resmi agar format kolom sesuai.
+                        <a href="assets/templates/template_kelas.xlsx" class="fw-bold alert-link" download>Unduh
+                            Template</a>
+                    </div>
+                        <strong>Catatan:</strong> Penulisan tahun akademik wajib menggunakan <code>/</code> (contoh:
+                        <code>2025/2026</code>), bukan <code>-</code>. Contoh sudah ada di dalam template.
+                    <div class="mb-3">
+                        <label class="form-label" for="importStudentClassFile">Pilih Berkas (.xlsx / .csv):</label>
+                        <input type="file" class="form-control" id="importStudentClassFile" name="file"
+                            accept=".xlsx, .xls, .csv" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Unggah &amp; Impor</button>
                 </div>
             </form>
         </div>
@@ -211,10 +251,10 @@ include __DIR__ . '/../components/sidebar.php';
                         layout: {
                             topStart: {
                                 buttons: [
-                                    { extend: "copy",  text: '<i class="bi bi-clipboard me-1"></i>Copy',           exportOptions: { columns: ':not(:last-child)' } },
+                                    { extend: "copy", text: '<i class="bi bi-clipboard me-1"></i>Copy', exportOptions: { columns: ':not(:last-child)' } },
                                     { extend: "excel", text: '<i class="bi bi-file-earmark-excel me-1"></i>Excel', exportOptions: { columns: ':not(:last-child)' } },
-                                    { extend: "pdf",   text: '<i class="bi bi-file-earmark-pdf me-1"></i>PDF',     exportOptions: { columns: ':not(:last-child)' } },
-                                    { extend: "print", text: '<i class="bi bi-printer me-1"></i>Print',            exportOptions: { columns: ':not(:last-child)' } }
+                                    { extend: "pdf", text: '<i class="bi bi-file-earmark-pdf me-1"></i>PDF', exportOptions: { columns: ':not(:last-child)' } },
+                                    { extend: "print", text: '<i class="bi bi-printer me-1"></i>Print', exportOptions: { columns: ':not(:last-child)' } }
                                 ]
                             },
                             topEnd: "search",
@@ -237,8 +277,8 @@ include __DIR__ . '/../components/sidebar.php';
             initTable();
 
             const modalTambahEl = document.getElementById('modalTambahClass');
-            const modalEditEl   = document.getElementById('modalEditClass');
-            const modalHapusEl  = document.getElementById('modalHapusClass');
+            const modalEditEl = document.getElementById('modalEditClass');
+            const modalHapusEl = document.getElementById('modalHapusClass');
 
             // Modal tambah: kosongkan form setelah ditutup
             modalTambahEl.addEventListener('hidden.bs.modal', function () {

@@ -87,8 +87,60 @@ switch ($view) {
     case 'dashboard':
     default:
         $keyword = trim($_GET['keyword'] ?? '');
-        $rooms = $keyword !== '' ? $roomModel->search($keyword) : $roomModel->getAll();
-        $stats = $roomModel->getStats();
+        $filterDate = trim($_GET['date'] ?? '');
+        if ($filterDate !== '' && !Room::isValidDate($filterDate)) {
+            $filterDate = '';
+        }
+
+        if ($filterDate !== '') {
+            $rooms = $roomModel->getByDate($filterDate, $keyword);
+            $stats = $roomModel->getStatsByDate($filterDate, $keyword === '' ? $rooms : null);
+        } else {
+            $rooms = $keyword !== '' ? $roomModel->search($keyword) : $roomModel->getAll();
+            $stats = $roomModel->getStats();
+        }
+
+        if (isset($_GET['format']) && $_GET['format'] === 'json') {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode([
+                'date' => $filterDate,
+                'stats' => $stats,
+                'rooms' => array_map(static function (array $r): array {
+                    $classes = $r['classes'] ?? array_values(array_unique(array_filter([
+                        $r['current_class'] ?? null,
+                        $r['booking_class'] ?? null,
+                    ])));
+                    return [
+                        'id' => $r['id'],
+                        'name' => $r['name'],
+                        'building' => $r['building'],
+                        'floor' => (int) $r['floor'],
+                        'capacity' => (int) $r['capacity'],
+                        'chairs' => isset($r['chairs']) ? (int) $r['chairs'] : null,
+                        'tables' => isset($r['tables']) ? (int) $r['tables'] : null,
+                        'facilities' => $r['facilities'] ?? '',
+                        'is_active' => (bool) ($r['is_active'] ?? true),
+                        'status' => strtolower($r['status'] ?? 'kosong'),
+                        'image_path' => $r['image_path'] ?? null,
+                        'room_type' => $r['room_type'] ?? 'Lain-Lain',
+                        'current_course' => $r['current_course'] ?? null,
+                        'current_lecturer' => $r['current_lecturer'] ?? null,
+                        'current_class' => $r['current_class'] ?? null,
+                        'current_start' => !empty($r['current_start']) ? substr((string) $r['current_start'], 0, 5) : null,
+                        'current_end' => !empty($r['current_end']) ? substr((string) $r['current_end'], 0, 5) : null,
+                        'current_purpose' => $r['current_purpose'] ?? null,
+                        'booking_class' => $r['booking_class'] ?? null,
+                        'free_from' => !empty($r['free_from']) ? substr((string) $r['free_from'], 0, 5) : null,
+                        'free_until' => !empty($r['free_until']) ? substr((string) $r['free_until'], 0, 5) : null,
+                        'classes' => $classes,
+                        'date_sessions' => $r['date_sessions'] ?? null,
+                        'filter_date' => $r['filter_date'] ?? null,
+                    ];
+                }, $rooms),
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+
         require_once __DIR__ . '/rooms/index.php';
         break;
 }
