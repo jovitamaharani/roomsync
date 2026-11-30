@@ -3990,8 +3990,18 @@ textarea:focus {
 
 .filter-inputs-grid {
   display: grid !important;
-  grid-template-columns: repeat(3, 1fr) !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
   gap: 10px !important;
+}
+
+.filter-inputs-grid .filter-group {
+  min-width: 0 !important;
+}
+
+.filter-inputs-grid .filter-group .form-control,
+.filter-inputs-grid .filter-group .form-select {
+  width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 .filter-group label {

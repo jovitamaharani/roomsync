@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Ruang Kelas - RIMORA';
 $activePage = 'rooms';
 $basePath = $basePath ?? '../';
@@ -102,6 +102,30 @@ require_once __DIR__ . '/../components/navbar.php';
   .room-name a:hover {
     text-decoration: underline;
   }
+
+  /* Date picker pada jadwal modal detail */
+  .timeline-date-picker {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  #detailFilterTanggal {
+    width: 160px;
+    min-width: 145px;
+  }
+
+  @media (max-width: 480px) {
+    .timeline-header {
+      align-items: flex-start !important;
+      flex-direction: column !important;
+      gap: 8px !important;
+    }
+
+    #detailFilterTanggal {
+      width: 100%;
+    }
+  }
 </style>
 
 <main id="mainApp">
@@ -163,7 +187,8 @@ require_once __DIR__ . '/../components/navbar.php';
           <div class="stat-content">
             <span class="stat-label">TERPAKAI</span>
             <div class="stat-number text-red" id="statInUseRooms"><?= (int) ($stats['terpakai'] ?? 0) ?></div>
-            <span class="stat-sub" id="statInUseSub"><?= $filterDate !== '' ? 'Terjadwal / Dibooking' : 'Perkuliahan Aktif' ?></span>
+            <span class="stat-sub"
+              id="statInUseSub"><?= $filterDate !== '' ? 'Terjadwal / Dibooking' : 'Perkuliahan Aktif' ?></span>
           </div>
         </div>
 
@@ -178,7 +203,8 @@ require_once __DIR__ . '/../components/navbar.php';
           <div class="stat-content">
             <span class="stat-label">KOSONG</span>
             <div class="stat-number text-green" id="statAvailableRooms"><?= (int) ($stats['kosong'] ?? 0) ?></div>
-            <span class="stat-sub" id="statAvailableSub"><?= $filterDate !== '' ? 'Kosong Sepanjang Hari' : 'Siap Digunakan' ?></span>
+            <span class="stat-sub"
+              id="statAvailableSub"><?= $filterDate !== '' ? 'Kosong Sepanjang Hari' : 'Siap Digunakan' ?></span>
           </div>
         </div>
 
@@ -242,16 +268,6 @@ require_once __DIR__ . '/../components/navbar.php';
               <option value="LT30">&lt; 30 Mahasiswa</option>
               <option value="30-35">30 - 35 Mahasiswa</option>
               <option value="GT35">&gt; 35 Mahasiswa</option>
-            </select>
-          </div>
-
-          <div class="filter-group">
-            <label for="filterKelas">Kelas Pengguna</label>
-            <select id="filterKelas" class="form-select" onchange="app.applyFilters()">
-              <option value="ALL">Semua Kelas</option>
-              <?php foreach ($classes as $cl): ?>
-                <option value="<?= $esc($cl) ?>"><?= $esc($cl) ?></option>
-              <?php endforeach; ?>
             </select>
           </div>
 
@@ -399,7 +415,7 @@ require_once __DIR__ . '/../components/navbar.php';
                       <span>Saat Aktif : Dipinjam</span>
                     </div>
                     <div class="occupancy-detail-sub">
-                      <?= $esc($r['current_purpose']) ?><?= !empty($r['booking_class']) ? ' • ' . $esc($r['booking_class']) : '' ?>
+                      <?= $esc($r['current_purpose']) ?>      <?= !empty($r['booking_class']) ? ' • ' . $esc($r['booking_class']) : '' ?>
                     </div>
 
                   <?php else: ?>
@@ -522,8 +538,12 @@ require_once __DIR__ . '/../components/navbar.php';
         <!-- Jadwal hari ini -->
         <div class="schedule-timeline-section">
           <div class="timeline-header">
-            <h4 class="subheading-modal">Jadwal Penggunaan Hari Ini</h4>
-            <span class="timeline-date" data-field="today-date"></span>
+            <h4 class="subheading-modal mb-0" data-field="timeline-title">Jadwal Penggunaan</h4>
+            <div class="timeline-date-picker">
+              <input type="date" class="form-control form-control-sm" id="detailFilterTanggal"
+                aria-label="Pilih tanggal jadwal ruangan">
+              <span class="timeline-date d-none" data-field="today-date"></span>
+            </div>
           </div>
           <div class="timeline-list" data-field="today-list"></div>
           <div class="text-end mt-2">
