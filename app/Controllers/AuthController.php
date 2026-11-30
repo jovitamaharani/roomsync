@@ -1,9 +1,9 @@
 <?php
 require_once __DIR__ . '/../../config/database.php';
-require_once __DIR__ . '/../../Config/Auth.php';
-require_once __DIR__ . '/../../Config/ResetToken.php';
-require_once __DIR__ . '/../../Config/Mailer.php';
-require_once __DIR__ . '/../../Config/RememberToken.php';
+require_once __DIR__ . '/../../config/Auth.php';
+require_once __DIR__ . '/../../config/ResetToken.php';
+require_once __DIR__ . '/../../config/Mailer.php';
+require_once __DIR__ . '/../../config/RememberToken.php';
 require_once __DIR__ . '/../Models/User.php';
 
 class AuthController
