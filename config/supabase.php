@@ -1,7 +1,7 @@
 <?php
 return [
-    'url'    => 'https://fgliuztmcniiftqprnck.supabase.co',
-    'key'    => 'insert_key_here', //ambil kunci dari supabase. project settings -> API keys -> copas field secret key
-    'bucket' => 'room-images',
-    'profile_bucket'  => 'profile-photos'
+    'url'            => getenv('SUPABASE_URL') ?: 'https://fgliuztmcniiftqprnck.supabase.co',
+    'key'            => getenv('SUPABASE_KEY') ?: '',
+    'bucket'         => getenv('SUPABASE_BUCKET') ?: 'room-images',
+    'profile_bucket' => getenv('SUPABASE_PROFILE_BUCKET') ?: 'profile-photos',
 ];

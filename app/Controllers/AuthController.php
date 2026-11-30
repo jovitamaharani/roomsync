@@ -1,5 +1,5 @@
 <?php
-require_once __DIR__ . '/../../Config/Database.php';
+require_once __DIR__ . '/../../config/database.php';
 require_once __DIR__ . '/../../Config/Auth.php';
 require_once __DIR__ . '/../../Config/ResetToken.php';
 require_once __DIR__ . '/../../Config/Mailer.php';

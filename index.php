@@ -1,5 +1,12 @@
 <?php
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax']);
+$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+
+session_set_cookie_params([
+    'httponly' => true,
+    'samesite' => 'Lax',
+    'secure'   => $isHttps,
+]);
 session_start();
 $envFile = __DIR__ . '/.env';
 if (is_file($envFile) && is_readable($envFile)) {
@@ -18,8 +25,8 @@ if (is_file($envFile) && is_readable($envFile)) {
     }
 }
 
-require_once "Config/Database.php";
-require_once "Config/Router.php";
+require_once "config/database.php";
+require_once "config/Router.php";
 
 $router = new Router();
 $router->run();

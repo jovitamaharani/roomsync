@@ -1,5 +1,5 @@
 <?php
-require_once "Config/Database.php";
+require_once "config/database.php";
 require_once "Config/Auth.php";
 require_once "app/Models/Role.php";
 

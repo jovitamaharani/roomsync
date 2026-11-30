@@ -1,6 +1,6 @@
 <?php
 // Load file Database otomatis di sini agar bisa digunakan oleh SEMUA Controller
-require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/Auth.php';
 
 class Router {
