@@ -85,4 +85,58 @@ class StudentClass
         $stmt->execute();
         return $stmt->rowCount() > 0;
     }
+    public function bulkImport(array $rows): array
+{
+    $inserted = 0;
+    $skipped  = 0;
+    $errors   = [];
+
+    // Pre-load map tahun ajaran: ['2025/2026' => 'uuid-nya', ...]
+    $ayStmt = $this->conn->query("SELECT id, name FROM academic_years");
+    $ayMap  = [];
+    foreach ($ayStmt->fetchAll(PDO::FETCH_ASSOC) as $ay) {
+        $ayMap[strtolower(trim($ay['name']))] = $ay['id'];
+    }
+
+    // Cek duplikat (kombinasi nama kelas + tahun ajaran)
+    $checkStmt = $this->conn->prepare(
+        "SELECT 1 FROM " . $this->table . "
+         WHERE LOWER(TRIM(name)) = LOWER(TRIM(:name))
+           AND academic_year_id = :ay_id
+         LIMIT 1"
+    );
+
+    $insertStmt = $this->conn->prepare(
+        "INSERT INTO " . $this->table . " (academic_year_id, name)
+         VALUES (:ay_id, :name)"
+    );
+
+    foreach ($rows as $i => $d) {
+        $lineNo = $i + 2;
+        $ayKey  = strtolower(trim($d['academic_year']));
+
+        // Resolusi foreign key: nama tahun ajaran -> UUID
+        if (!isset($ayMap[$ayKey])) {
+            $errors[] = "Baris {$lineNo}: Tahun ajaran \"{$d['academic_year']}\" tidak ditemukan.";
+            continue;
+        }
+        $ayId = $ayMap[$ayKey];
+
+        // Lewati jika sudah ada
+        $checkStmt->execute([':name' => $d['name'], ':ay_id' => $ayId]);
+        if ($checkStmt->fetchColumn()) {
+            $skipped++;
+            continue;
+        }
+
+        try {
+            $insertStmt->execute([':ay_id' => $ayId, ':name' => $d['name']]);
+            $inserted++;
+        } catch (PDOException $e) {
+            $errors[] = "Baris {$lineNo}: Gagal disimpan (" . $e->getMessage() . ").";
+        }
+    }
+
+    return ['inserted' => $inserted, 'skipped' => $skipped, 'errors' => $errors];
+}
 }

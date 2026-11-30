@@ -44,6 +44,20 @@
         timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
       }).format(new Date());
     };
+    const formatDateId = function (isoDate) {
+      if (!isoDate) return todayLabel();
+      const parts = isoDate.split('-').map(Number);
+      if (parts.length !== 3) return isoDate;
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      }).format(dt);
+    };
+    const todayIsoWib = function () {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+    };
     const el = function (tag, className, text) {
       const node = document.createElement(tag);
       if (className) node.className = className;
@@ -73,11 +87,18 @@
         // Banner status
         field('status-banner').className = 'room-detail-status-bar ' + (used ? 'terpakai' : 'kosong');
         field('status-label').textContent = used ? 'TERPAKAI (IN USE)' : 'KOSONG (AVAILABLE)';
-        field('status-text').textContent = used
-          ? (d.current_course ? 'Sedang berlangsung: ' + d.current_course
-            : d.current_purpose ? 'Sedang dipinjam: ' + d.current_purpose
-            : 'Ruangan sedang digunakan.')
-          : 'Ruangan tidak sedang digunakan dan siap dialokasikan.';
+        if (d.filter_date) {
+          const count = Array.isArray(d.date_sessions) ? d.date_sessions.length : 1;
+          field('status-text').textContent = used
+            ? 'Terdapat ' + count + ' jadwal/peminjaman pada tanggal ini.'
+            : 'Tidak ada jadwal atau peminjaman pada tanggal ini.';
+        } else {
+          field('status-text').textContent = used
+            ? (d.current_course ? 'Sedang berlangsung: ' + d.current_course
+              : d.current_purpose ? 'Sedang dipinjam: ' + d.current_purpose
+              : 'Ruangan sedang digunakan.')
+            : 'Ruangan tidak sedang digunakan dan siap dialokasikan.';
+        }
 
         // Tombol peminjaman hanya untuk ruangan kosong
         field('borrow').classList.toggle('d-none', used);
@@ -113,9 +134,10 @@
             (d.current_start || '') + ' - ' + (d.current_end || '') + ' WIB'].filter(Boolean).join(' • ');
         } else if (used) {
           sessionValue.textContent = d.current_purpose ? 'Dipinjam' : 'Sedang Digunakan';
-          sessionSub.textContent = d.current_purpose || '';
+          sessionSub.textContent = [d.current_purpose, d.booking_class,
+            (d.current_start && d.current_end) ? (d.current_start + ' - ' + d.current_end + ' WIB') : ''].filter(Boolean).join(' • ');
         } else {
-          sessionValue.textContent = 'Tidak Ada Sesi Aktif';
+          sessionValue.textContent = d.filter_date ? 'Tidak Ada Jadwal' : 'Tidak Ada Sesi Aktif';
           sessionSub.textContent = (d.free_from || OPEN_TIME) + ' - ' + (d.free_until || CLOSE_TIME) + ' WIB' + '  |  ' + 'Tersedia untuk booking';
         }
         sessionSub.title = sessionSub.textContent;   // teks panjang dipotong "..." oleh CSS; isi lengkap tampil saat kursor diarahkan
@@ -137,32 +159,68 @@
           });
         }
 
-        // Jadwal hari ini (dari jadwal mingguan, WIB)
+        // Jadwal hari ini atau tanggal terpilih (WIB)
         const now = nowWib();
-        field('today-date').textContent = todayLabel();
+        const timelineTitle = detailEl.querySelector('.schedule-timeline-section .subheading-modal');
+        if (timelineTitle) {
+          timelineTitle.textContent = d.filter_date ? 'Jadwal Penggunaan Tanggal Dipilih' : 'Jadwal Penggunaan Hari Ini';
+        }
         const list = field('today-list');
         list.replaceChildren();
-        const todays = (allSchedules[card.dataset.roomId] || []).filter(function (s) { return s.day === now.day; });
-        if (todays.length === 0) {
-          list.appendChild(el('div', 'text-center text-muted small py-3', 'Tidak ada jadwal perkuliahan hari ini.'));
+
+        if (d.filter_date) {
+          field('today-date').textContent = formatDateId(d.filter_date);
+          const sessions = Array.isArray(d.date_sessions) ? d.date_sessions : [];
+          if (sessions.length === 0) {
+            list.appendChild(el('div', 'text-center text-muted small py-3', 'Tidak ada jadwal perkuliahan atau peminjaman pada tanggal ini.'));
+          } else {
+            const isToday = d.filter_date === todayIsoWib();
+            const label = { done: 'Selesai', live: 'Berlangsung', next: 'Akan Datang', scheduled: 'Terjadwal', booked: 'Dibooking' };
+            const badge = { done: 'text-secondary bg-light', live: 'terpakai', next: 'kosong', scheduled: 'terpakai', booked: 'terpakai' };
+            sessions.forEach(function (s) {
+              const state = isToday
+                ? (now.time >= s.end ? 'done' : (now.time >= s.start ? 'live' : 'next'))
+                : (s.type === 'booking' ? 'booked' : 'scheduled');
+              const row = el('div', 'timeline-item' + (state === 'live' ? ' active-now' : '') + (state === 'done' ? ' opacity-75' : ''));
+              row.appendChild(el('span', 'timeline-time', s.start + ' - ' + s.end));
+
+              const subject = el('div', 'timeline-subject');
+              const title = el('div', 'fw-semibold', s.course + (s.classroom ? ' ' : ''));
+              if (s.classroom) {
+                title.appendChild(el('span', 'fw-normal text-muted', '(' + s.classroom + ')'));
+              }
+              subject.appendChild(title);
+              subject.appendChild(el('div', 'text-muted', s.lecturer || '-'));
+              row.appendChild(subject);
+
+              row.appendChild(el('span', 'timeline-status ' + badge[state], label[state]));
+              list.appendChild(row);
+            });
+          }
         } else {
-          const label = { done: 'Selesai', live: 'Berlangsung', next: 'Akan Datang' };
-          const badge = { done: 'text-secondary bg-light', live: 'terpakai', next: 'kosong' };
-          todays.forEach(function (s) {
-            const state = now.time >= s.end ? 'done' : (now.time >= s.start ? 'live' : 'next');
-            const row = el('div', 'timeline-item' + (state === 'live' ? ' active-now' : '') + (state === 'done' ? ' opacity-75' : ''));
-            row.appendChild(el('span', 'timeline-time', s.start + ' - ' + s.end));
+          field('today-date').textContent = todayLabel();
+          const todays = (allSchedules[card.dataset.roomId] || []).filter(function (s) { return s.day === now.day; });
+          if (todays.length === 0) {
+            list.appendChild(el('div', 'text-center text-muted small py-3', 'Tidak ada jadwal perkuliahan hari ini.'));
+          } else {
+            const label = { done: 'Selesai', live: 'Berlangsung', next: 'Akan Datang' };
+            const badge = { done: 'text-secondary bg-light', live: 'terpakai', next: 'kosong' };
+            todays.forEach(function (s) {
+              const state = now.time >= s.end ? 'done' : (now.time >= s.start ? 'live' : 'next');
+              const row = el('div', 'timeline-item' + (state === 'live' ? ' active-now' : '') + (state === 'done' ? ' opacity-75' : ''));
+              row.appendChild(el('span', 'timeline-time', s.start + ' - ' + s.end));
 
-            const subject = el('div', 'timeline-subject');
-            const title = el('div', 'fw-semibold', s.course + ' ');
-            title.appendChild(el('span', 'fw-normal text-muted', '(' + s.classroom + ')'));
-            subject.appendChild(title);
-            subject.appendChild(el('div', 'text-muted', s.lecturer));
-            row.appendChild(subject);
+              const subject = el('div', 'timeline-subject');
+              const title = el('div', 'fw-semibold', s.course + ' ');
+              title.appendChild(el('span', 'fw-normal text-muted', '(' + s.classroom + ')'));
+              subject.appendChild(title);
+              subject.appendChild(el('div', 'text-muted', s.lecturer));
+              row.appendChild(subject);
 
-            row.appendChild(el('span', 'timeline-status ' + badge[state], label[state]));
-            list.appendChild(row);
-          });
+              row.appendChild(el('span', 'timeline-status ' + badge[state], label[state]));
+              list.appendChild(row);
+            });
+          }
         }
       });
     }
@@ -253,7 +311,16 @@
         sField('sch-name').textContent = 'Jadwal ' + d.name;
         sField('sch-location').textContent =
           d.building + ' \u00b7 Lantai ' + d.floor + ' \u00b7 ' + current.length + ' sesi per minggu';
-        renderDay(TODAY <= DAY_COUNT ? TODAY : 1);   // buka di tab hari ini (akhir pekan: Senin)
+        let targetDay = TODAY;
+        const selectedDate = d.filter_date || (document.getElementById('filterTanggal') && document.getElementById('filterTanggal').value);
+        if (selectedDate) {
+          const parts = selectedDate.split('-').map(Number);
+          if (parts.length === 3) {
+            const jsDay = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0)).getUTCDay();
+            targetDay = jsDay === 0 ? 7 : jsDay;
+          }
+        }
+        renderDay(targetDay <= DAY_COUNT ? targetDay : 1);   // buka di tab hari terpilih/hari ini (akhir pekan: Senin)
       });
     }
   });
@@ -265,18 +332,223 @@
     const grid = document.getElementById('roomCardsGrid');
     if (!grid) return;
 
+    let allSchedules = {};
+    try {
+      allSchedules = JSON.parse(document.getElementById('roomSchedulesData')?.textContent || '{}') || {};
+    } catch (e) { allSchedules = {}; }
+
+    const nowWibHm = () => {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Jakarta', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+      }).formatToParts(new Date());
+      const get = (t) => parts.find(p => p.type === t).value;
+      return {
+        day: { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[get('weekday')] || 0,
+        time: get('hour') + ':' + get('minute')
+      };
+    };
+
+    const computeFreeRange = (roomId) => {
+      const now = nowWibHm();
+      let from = '07:00', until = '17:30';
+      (allSchedules[roomId] || []).forEach(s => {
+        if (Number(s.day) !== now.day) return;
+        if (s.end <= now.time && s.end > from) from = s.end;
+        if (s.start > now.time && s.start < until) until = s.start;
+      });
+      return [from, until];
+    };
+
+    const fmtDot = (t) => (t ? String(t).slice(0, 5).replace(':', '.') : '');
+
+    const formatShortDateId = (iso) => {
+      if (!iso) return 'Status Saat Ini';
+      const parts = iso.split('-').map(Number);
+      if (parts.length !== 3) return 'Tanggal: ' + iso;
+      const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+      const formatted = new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric'
+      }).format(dt);
+      return 'Tanggal: ' + formatted;
+    };
+
+    const createEl = (tag, className, text) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined) node.textContent = text;
+      return node;
+    };
+
     const cards = Array.from(grid.querySelectorAll('.room-card'));
-    const state = { keyword: '', status: 'ALL', floor: 'ALL', cap: 'ALL', page: 1 };
+    const dateInput = document.getElementById('filterTanggal');
+    const classSelect = document.getElementById('filterKelas');
+    const state = {
+      keyword: '',
+      status: 'ALL',
+      floor: 'ALL',
+      cap: 'ALL',
+      kelas: classSelect ? classSelect.value : 'ALL',
+      date: dateInput ? dateInput.value : '',
+      page: 1
+    };
+    let fetchSeq = 0;
+
+    const parseClasses = (c) => {
+      try {
+        const list = JSON.parse(c.dataset.classes || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    };
 
     const matches = (c) => {
       const cap = +c.dataset.capacity;
+      const classes = parseClasses(c);
       return (!state.keyword || c.dataset.name.includes(state.keyword))
         && (state.status === 'ALL' || c.dataset.status === state.status)
         && (state.floor === 'ALL' || c.dataset.floor === state.floor)
         && (state.cap === 'ALL'
           || (state.cap === 'LT30' && cap < 30)
           || (state.cap === '30-35' && cap >= 30 && cap <= 35)
-          || (state.cap === 'GT35' && cap > 35));
+          || (state.cap === 'GT35' && cap > 35))
+        && (state.kelas === 'ALL' || classes.includes(state.kelas));
+    };
+
+    const syncCardOccupancy = (card, d) => {
+      const box = card.querySelector('.card-occupancy-info');
+      if (!box) return;
+      const status = (d.status || 'kosong').toLowerCase();
+      box.className = 'card-occupancy-info ' + status;
+      box.replaceChildren();
+
+      if (d.filter_date) {
+        const sessions = Array.isArray(d.date_sessions) ? d.date_sessions : [];
+        if (status === 'terpakai' && sessions.length > 0) {
+          const picked = (state.kelas !== 'ALL'
+            ? sessions.find(s => s.classroom === state.kelas)
+            : null) || sessions[0];
+          const extra = sessions.length > 1 ? ` (+${sessions.length - 1} sesi lain)` : '';
+          const titleWrap = createEl('div', 'occupancy-title');
+          titleWrap.appendChild(createEl('span', 'card-status-dot red'));
+          titleWrap.appendChild(createEl('span', '', picked.type === 'booking'
+            ? 'Dibooking : ' + (picked.purpose || 'Peminjaman Ruang')
+            : 'Terjadwal : ' + (picked.course || '-')));
+          const subText = [
+            picked.lecturer || '',
+            picked.classroom || '',
+            `${fmtDot(picked.start)} - ${fmtDot(picked.end)} WIB`
+          ].filter(Boolean).join(' • ') + extra;
+          box.append(titleWrap, createEl('div', 'occupancy-detail-sub', subText));
+        } else {
+          const titleWrap = createEl('div', 'occupancy-title');
+          titleWrap.appendChild(createEl('span', 'card-status-dot green'));
+          titleWrap.appendChild(createEl('span', '', 'Tidak Ada Jadwal pada Tanggal Ini'));
+          box.append(titleWrap, createEl('div', 'occupancy-detail-sub', '07.00 - 17.30 WIB'));
+        }
+        return;
+      }
+
+      if (status === 'terpakai') {
+        const titleWrap = createEl('div', 'occupancy-title');
+        titleWrap.appendChild(createEl('span', 'card-status-dot red'));
+        if (d.current_course) {
+          titleWrap.appendChild(createEl('span', '', 'Saat Aktif : ' + d.current_course));
+          const subText = `${d.current_lecturer || '-'} • ${d.current_class || '-'} • ${fmtDot(d.current_start)} - ${fmtDot(d.current_end)} WIB`;
+          box.append(titleWrap, createEl('div', 'occupancy-detail-sub', subText));
+        } else if (d.current_purpose) {
+          titleWrap.appendChild(createEl('span', '', 'Saat Aktif : Dipinjam'));
+          const subText = d.current_purpose + (d.booking_class ? ' • ' + d.booking_class : '');
+          box.append(titleWrap, createEl('div', 'occupancy-detail-sub', subText));
+        } else {
+          titleWrap.appendChild(createEl('span', '', 'Saat Aktif : Sedang digunakan'));
+          box.appendChild(titleWrap);
+        }
+      } else {
+        const [from, until] = computeFreeRange(card.dataset.roomId);
+        const titleWrap = createEl('div', 'occupancy-title');
+        titleWrap.appendChild(createEl('span', 'card-status-dot green'));
+        titleWrap.appendChild(createEl('span', '', 'Ruangan Kosong - Siap Digunakan'));
+        box.append(titleWrap, createEl('div', 'occupancy-detail-sub', `${fmtDot(from)} - ${fmtDot(until)} WIB`));
+      }
+    };
+
+    const syncCardAction = (card, status) => {
+      const btn = card.querySelector('.btn-card-action');
+      if (!btn) return;
+      const isEmpty = status === 'kosong';
+      btn.setAttribute('data-bs-target', isEmpty ? '#bookingModal' : '#modalRoomSchedule');
+      const label = btn.querySelector('span:first-child');
+      if (label) label.textContent = isEmpty ? 'Pinjam Ruangan' : 'Cek Jadwal';
+    };
+
+    const updateModeBadge = (isoDate, loading = false) => {
+      const badge = document.getElementById('filterModeBadge');
+      if (!badge) return;
+      const isDate = Boolean(isoDate);
+      badge.className = 'badge rounded-pill fw-semibold ' + (isDate
+        ? 'bg-primary-subtle text-primary border border-primary-subtle'
+        : 'bg-light text-secondary border');
+      badge.textContent = loading ? 'Memuat data...' : formatShortDateId(isoDate);
+    };
+
+    const applyRoomPayload = (payload) => {
+      const stats = payload.stats || {};
+      const totalEl = document.getElementById('statTotalRooms');
+      const inUseEl = document.getElementById('statInUseRooms');
+      const availEl = document.getElementById('statAvailableRooms');
+      const inUseSub = document.getElementById('statInUseSub');
+      const availSub = document.getElementById('statAvailableSub');
+
+      if (totalEl && stats.total !== undefined) totalEl.textContent = stats.total;
+      if (inUseEl && stats.terpakai !== undefined) inUseEl.textContent = stats.terpakai;
+      if (availEl && stats.kosong !== undefined) availEl.textContent = stats.kosong;
+      if (inUseSub) inUseSub.textContent = payload.date ? 'Terjadwal / Dibooking' : 'Perkuliahan Aktif';
+      if (availSub) availSub.textContent = payload.date ? 'Kosong Sepanjang Hari' : 'Siap Digunakan';
+
+      const byId = new Map((payload.rooms || []).map(r => [String(r.id), r]));
+      cards.forEach(card => {
+        const r = byId.get(String(card.dataset.roomId));
+        if (!r) return;
+        const status = (r.status || 'kosong').toLowerCase();
+        card.dataset.status = status.toUpperCase();
+        card.dataset.classes = JSON.stringify(r.classes || []);
+        card.dataset.room = JSON.stringify({
+          name: r.name,
+          building: r.building,
+          floor: r.floor,
+          capacity: r.capacity,
+          chairs: r.chairs,
+          tables: r.tables,
+          facilities: r.facilities || '',
+          is_active: r.is_active,
+          status: status,
+          image_path: r.image_path,
+          room_type: r.room_type || 'Lain-Lain',
+          current_course: r.current_course,
+          current_lecturer: r.current_lecturer,
+          current_class: r.current_class,
+          current_start: r.current_start,
+          current_end: r.current_end,
+          current_purpose: r.current_purpose,
+          booking_class: r.booking_class,
+          free_from: r.free_from,
+          free_until: r.free_until,
+          classes: r.classes || [],
+          date_sessions: r.date_sessions,
+          filter_date: r.filter_date
+        });
+
+        const badge = card.querySelector('.room-status-badge');
+        if (badge) {
+          badge.className = 'room-status-badge ' + status;
+          badge.replaceChildren(createEl('span', 'status-dot'), document.createTextNode(status.toUpperCase()));
+        }
+        syncCardAction(card, status);
+        syncCardOccupancy(card, r);
+      });
+
+      updateModeBadge(payload.date || '');
     };
 
     const pageItems = (total, cur) => {
@@ -316,10 +588,14 @@
       const visible = new Set(filtered.slice(start, start + PER_PAGE));
       cards.forEach(c => {
         // .room-card memakai "display: flex !important", jadi perlu style inline dengan !important
-        if (visible.has(c))
+        if (visible.has(c)) {
           c.style.removeProperty('display');
-        else
+          if (state.date && c.dataset.room) {
+            try { syncCardOccupancy(c, JSON.parse(c.dataset.room)); } catch (e) { /* ignore */ }
+          }
+        } else {
           c.style.setProperty('display', 'none', 'important');
+        }
       });
 
       const countEl = document.getElementById('showingCountText');
@@ -365,9 +641,48 @@
         state.status = document.getElementById('filterStatus').value;
         state.floor = document.getElementById('filterLantai').value;
         state.cap = document.getElementById('filterKapasitas').value;
+        state.kelas = document.getElementById('filterKelas')?.value || 'ALL';
         state.page = 1;
         setActivePill(null);
         render();
+      },
+      handleDateChange(dateVal) {
+        const nextDate = (dateVal || '').trim();
+        const seq = ++fetchSeq;
+        state.date = nextDate;
+        state.page = 1;
+        updateModeBadge(nextDate, true);
+
+        const apiUrl = new URL(window.location.href);
+        apiUrl.searchParams.delete('keyword');
+        apiUrl.searchParams.set('format', 'json');
+        if (nextDate) apiUrl.searchParams.set('date', nextDate);
+        else apiUrl.searchParams.delete('date');
+
+        const pageUrl = new URL(window.location.href);
+        if (nextDate) pageUrl.searchParams.set('date', nextDate);
+        else pageUrl.searchParams.delete('date');
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, '', pageUrl.toString());
+        }
+
+        fetch(apiUrl.toString(), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+          .then(res => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          })
+          .then(payload => {
+            if (seq !== fetchSeq) return;
+            applyRoomPayload(payload);
+            render();
+          })
+          .catch(() => {
+            if (seq !== fetchSeq) return;
+            updateModeBadge(state.date);
+            if (window.app && typeof window.app.showToast === 'function') {
+              window.app.showToast('Gagal memuat data ruangan untuk tanggal tersebut.', 'error');
+            }
+          });
       },
       setQuickFilter(type, value, btn) {
         state.status = type === 'status' ? value : 'ALL';
@@ -379,15 +694,24 @@
         render();
       },
       resetFilters() {
-        Object.assign(state, { keyword: '', status: 'ALL', floor: 'ALL', cap: 'ALL', page: 1 });
-        ['filterStatus', 'filterLantai', 'filterKapasitas']
-          .forEach(id => { document.getElementById(id).value = 'ALL'; });
+        const hadDate = Boolean(state.date);
+        Object.assign(state, { keyword: '', status: 'ALL', floor: 'ALL', cap: 'ALL', kelas: 'ALL', page: 1 });
+        ['filterStatus', 'filterLantai', 'filterKapasitas', 'filterKelas']
+          .forEach(id => {
+            const sel = document.getElementById(id);
+            if (sel) sel.value = 'ALL';
+          });
         const input = document.getElementById('quickSearchInput');
         if (input) input.value = '';
         const clearBtn = document.getElementById('btnClearSearch');
         if (clearBtn) clearBtn.style.display = 'none';
+        if (dateInput) dateInput.value = '';
         setActivePill(document.querySelector('.status-tab-btn'));
-        render();
+        if (hadDate) {
+          this.handleDateChange('');
+        } else {
+          render();
+        }
       }
     });
 

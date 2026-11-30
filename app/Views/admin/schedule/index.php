@@ -313,14 +313,15 @@ include __DIR__ . '/../components/sidebar.php';
         <div class="modal-dialog modal-dialog-centered">
             <form action="index.php?controller=schedule&action=import" method="POST" enctype="multipart/form-data"
                 class="modal-content">
+                <input type="hidden" name="csrf_token" value="<?= e(Auth::csrfToken()); ?>">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="importModalLabel">Impor Data Dosen</h5>
+                    <h5 class="modal-title" id="importModalLabel">Impor Data Jadwal</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="alert alert-info py-2">
                         Gunakan template resmi agar format kolom sesuai.
-                        <a href="assets/templates/template_dosen.xlsx" class="fw-bold alert-link" download>Unduh
+                        <a href="assets/templates/template_jadwal.xlsx" class="fw-bold alert-link" download>Unduh
                             Template</a>
                     </div>
                     <div class="mb-3">

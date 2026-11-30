@@ -120,7 +120,7 @@ class User
     public function getProfile($id)
     {
         $stmt = $this->conn->prepare(
-            "SELECT u.id, u.name, u.email, u.no_hp, u.photo_path, u.created_at,
+            "SELECT u.id, u.name, u.email, u.nim, u.telepon, u.photo_path, u.created_at,
                     r.name  AS role_name,
                     sc.name AS class_name,
                     ay.name AS academic_year
@@ -140,11 +140,11 @@ class User
     public function updateProfile($id, array $d)
     {
         $stmt = $this->conn->prepare(
-            "UPDATE users SET name = :name, email = :email, no_hp = :no_hp WHERE id = :id"
+            "UPDATE users SET name = :name, email = :email, telepon = :telepon WHERE id = :id"
         );
         $stmt->bindValue(':name', $d['name']);
         $stmt->bindValue(':email', $d['email']);
-        $stmt->bindValue(':no_hp', $d['no_hp'], $d['no_hp'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
+        $stmt->bindValue(':telepon', $d['telepon'], $d['telepon'] === null ? PDO::PARAM_NULL : PDO::PARAM_INT);
         $stmt->bindValue(':id', $id);
         $stmt->execute();
         return $stmt->rowCount() > 0;
@@ -188,5 +188,102 @@ class User
         $stmt = $this->conn->prepare("UPDATE users SET password = :password WHERE id = :id::uuid");
         $stmt->execute(['password' => $passwordHash, 'id' => $id]);
         return $stmt->rowCount() > 0;
+    }
+    public function bulkImport(array $rows): array
+    {
+        $inserted = 0;
+        $skipped  = 0;
+        $errors   = [];
+
+        // Pre-load map roles
+        $roleStmt = $this->conn->query("SELECT id, name FROM roles");
+        $roleMap  = [];
+        foreach ($roleStmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $roleMap[strtolower(trim($r['name']))] = $r['id'];
+        }
+
+        // Pre-load map student_class (prioritaskan tahun ajaran aktif / terbaru)
+        $classStmt = $this->conn->query(
+            "SELECT c.id, c.name
+             FROM student_class c
+             JOIN academic_years ay ON ay.id = c.academic_year_id
+             ORDER BY ay.is_active DESC, ay.name DESC"
+        );
+        $classMap = [];
+        foreach ($classStmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            $key = strtolower(trim($c['name']));
+            if (!isset($classMap[$key])) {
+                $classMap[$key] = $c['id'];
+            }
+        }
+
+        // Cek duplikat berdasarkan email atau NIM
+        $checkEmailStmt = $this->conn->prepare(
+            "SELECT 1 FROM users WHERE LOWER(TRIM(email)) = LOWER(TRIM(:email)) LIMIT 1"
+        );
+        $checkNimStmt = $this->conn->prepare(
+            "SELECT 1 FROM users WHERE nim = :nim LIMIT 1"
+        );
+
+        $insertStmt = $this->conn->prepare(
+            "INSERT INTO users (role_id, student_class_id, name, email, nim, telepon, password)
+             VALUES (:role_id, :student_class_id, :name, :email, :nim, :telepon, :password)"
+        );
+
+        foreach ($rows as $i => $d) {
+            $lineNo  = $i + 2;
+            $roleKey = strtolower(trim($d['role']));
+
+            // Resolusi role_id (wajib)
+            if (!isset($roleMap[$roleKey])) {
+                $errors[] = "Baris {$lineNo}: Posisi/Role \"{$d['role']}\" tidak ditemukan.";
+                continue;
+            }
+            $roleId = $roleMap[$roleKey];
+
+            // Resolusi student_class_id (opsional, dicek jika kolom Kelas diisi)
+            $classId = null;
+            if ($d['kelas'] !== null) {
+                $classKey = strtolower(trim($d['kelas']));
+                if (!isset($classMap[$classKey])) {
+                    $errors[] = "Baris {$lineNo}: Kelas \"{$d['kelas']}\" tidak ditemukan.";
+                    continue;
+                }
+                $classId = $classMap[$classKey];
+            }
+
+            // Lewati jika email sudah terdaftar
+            $checkEmailStmt->execute([':email' => $d['email']]);
+            if ($checkEmailStmt->fetchColumn()) {
+                $skipped++;
+                continue;
+            }
+
+            // Lewati jika NIM sudah terdaftar
+            if ($d['nim'] !== null) {
+                $checkNimStmt->execute([':nim' => $d['nim']]);
+                if ($checkNimStmt->fetchColumn()) {
+                    $skipped++;
+                    continue;
+                }
+            }
+
+            try {
+                $insertStmt->execute([
+                    ':role_id'          => $roleId,
+                    ':student_class_id' => $classId,
+                    ':name'             => $d['name'],
+                    ':email'            => $d['email'],
+                    ':nim'              => $d['nim'],
+                    ':telepon'          => $d['telepon'] ?? null,
+                    ':password'         => password_hash($d['password'], PASSWORD_DEFAULT),
+                ]);
+                $inserted++;
+            } catch (PDOException $e) {
+                $errors[] = "Baris {$lineNo}: Gagal disimpan (" . $e->getMessage() . ").";
+            }
+        }
+
+        return ['inserted' => $inserted, 'skipped' => $skipped, 'errors' => $errors];
     }
 }

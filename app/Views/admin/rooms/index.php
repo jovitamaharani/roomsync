@@ -99,6 +99,11 @@ include __DIR__ . '/../components/sidebar.php';
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                            data-bs-target="#modalImportRoom">
+                            <i class="bi bi-file-earmark-excel me-1"></i>
+                            Impor Excel
+                        </button>
                         <button type="button" class="btn btn-primary" data-bs-toggle="modal"
                             data-bs-target="#modalTambahRoom">
                             <i class="bi bi-plus-lg me-1"></i>
@@ -258,6 +263,37 @@ include __DIR__ . '/../components/sidebar.php';
                     </div>
                 </form>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL IMPOR RUANG -->
+    <div class="modal fade" id="modalImportRoom" tabindex="-1" aria-labelledby="modalImportRoomLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form action="index.php?controller=room&action=import" method="POST" enctype="multipart/form-data"
+                class="modal-content">
+                <input type="hidden" name="csrf_token" value="<?= $h(Auth::csrfToken()); ?>">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalImportRoomLabel">Impor Data Ruang</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="alert alert-info py-2">
+                        Gunakan template resmi agar format kolom sesuai.
+                        <a href="assets/templates/template_ruang.xlsx" class="fw-bold alert-link" download>Unduh
+                            Template</a>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="importRoomFile">Pilih Berkas (.xlsx / .csv):</label>
+                        <input type="file" class="form-control" id="importRoomFile" name="file"
+                            accept=".xlsx, .xls, .csv" required>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-primary">Unggah &amp; Impor</button>
+                </div>
+            </form>
         </div>
     </div>
 
