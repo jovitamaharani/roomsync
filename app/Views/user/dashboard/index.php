@@ -22,7 +22,7 @@ $donutRed = $nTotal > 0 ? round($nTerpakai / $nTotal * $donutCirc, 2) : 0;
 $urlRoomDetail = $isRouter
   ? 'index.php?controller=user&view=room_detail&id='
   : $basePath . 'room_detail/index.php?id=';
-$urlBooking = 'index.php?controller=booking&action=index';
+$urlBooking = 'index.php?controller=user&view=rooms';
 $urlBubarAction = $user ? $urlActivity : $urlLogin;
 $urlPinjamAction = $user ? $urlBooking : $urlLogin;
 ?>

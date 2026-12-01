@@ -16,7 +16,7 @@ $urlSchedule = $isRouter ? 'index.php?controller=user&view=schedule' : $basePath
 $urlRiwayat = $isRouter ? 'index.php?controller=user&view=riwayat' : $basePath . 'riwayat/index.php';
 $urlActivity = $isRouter ? 'index.php?controller=user&view=activity' : $basePath . 'activity_control/index.php';
 $urlProfile = $isRouter ? 'index.php?controller=user&view=profile' : $basePath . 'profile/index.php';
-$urlLogin = $isRouter ? 'index.php?controller=user&view=login' : $basePath . 'login/index.php';
+$urlLogin = 'index.php?controller=auth&action=login';
 
 $navActive = static fn(array $keys): string => in_array($activePage, $keys, true) ? 'nav-pill-active' : '';
 
