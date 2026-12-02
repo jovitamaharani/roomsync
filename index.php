@@ -25,8 +25,8 @@ if (is_file($envFile) && is_readable($envFile)) {
     }
 }
 
-require_once "config/database.php";
-require_once "config/Router.php";
+require_once "Config/database.php";
+require_once "Config/Router.php";
 
 $router = new Router();
 $router->run();
