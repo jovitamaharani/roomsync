@@ -73,7 +73,7 @@ $userHomeUrl = 'index.php?controller=user&view=landing';
             class="side-link <?= $activeAdminPage === 'years' ? 'active' : '' ?>">
             <i class="bi bi-calendar-range"></i> Academic Year
         </a>
-        <a href="<?= adminNavUrl('room') ?>" class="side-link <?= $activeAdminPage === 'room' ? 'active' : '' ?>">
+        <a href="<?= adminNavUrl('room') ?>" class="side-link <?= $activeAdminPage === 'rooms' ? 'active' : '' ?>">
             <i class="bi bi-door-open"></i> Daftar Ruang Kelas
         </a>
         <a href="<?= adminNavUrl('course') ?>" class="side-link <?= $activeAdminPage === 'course' ? 'active' : '' ?>">
