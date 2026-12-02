@@ -1,6 +1,6 @@
 <?php
-require_once __DIR__ . "/../../config/database.php";
-require_once __DIR__ . "/../../config/SupabaseStorage.php";
+require_once __DIR__ . "/../../Config/database.php";
+require_once __DIR__ . "/../../Config/SupabaseStorage.php";
 require_once __DIR__ . "/../Models/User.php";
 
 /**

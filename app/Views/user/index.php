@@ -4,7 +4,7 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 date_default_timezone_set('Asia/Jakarta');
 
-require_once __DIR__ . '/../../../config/database.php';
+require_once __DIR__ . '/../../../Config/database.php';
 require_once __DIR__ . '/../../Models/Room.php';
 require_once __DIR__ . '/../../Models/Schedule.php';
 require_once __DIR__ . '/../../Models/OccupancyLog.php';
