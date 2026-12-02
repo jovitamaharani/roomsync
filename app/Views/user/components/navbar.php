@@ -17,6 +17,7 @@ $urlRiwayat = $isRouter ? 'index.php?controller=user&view=riwayat' : $basePath .
 $urlActivity = $isRouter ? 'index.php?controller=user&view=activity' : $basePath . 'activity_control/index.php';
 $urlProfile = $isRouter ? 'index.php?controller=user&view=profile' : $basePath . 'profile/index.php';
 $urlLogin = $isRouter ? 'index.php?controller=user&view=login' : $basePath . 'login/index.php';
+$urlAdmin = 'index.php?controller=home&action=index';
 
 $navActive = static fn(array $keys): string => in_array($activePage, $keys, true) ? 'nav-pill-active' : '';
 
@@ -100,7 +101,18 @@ $csrfToken = ($user && class_exists('Auth') && method_exists('Auth', 'csrfToken'
                 </svg>
                 <span>Profile</span>
               </a>
-              <form action="index.php?controller=auth&action=logout" method="POST" class="mt-3">
+              <?php if (strtolower((string) ($user['role'] ?? '')) === 'admin'): ?>
+                <a href="<?= htmlspecialchars($urlAdmin) ?>" class="profile-dropdown-item">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+                    <path d="M3 4v5h5"></path>
+                    <path d="M12 8v4l3 2"></path>
+                  </svg>
+                  <span>Kembali ke Admin</span>
+                </a>
+              <?php endif; ?>
+              <form action="index.php?controller=auth&action=logout" method="POST" class="profile-logout-form">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken) ?>">
                 <button type="submit" id="logoutBtn" class="profile-dropdown-item text-danger">
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
