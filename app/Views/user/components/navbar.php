@@ -17,7 +17,6 @@ $urlRiwayat = $isRouter ? 'index.php?controller=user&view=riwayat' : $basePath .
 $urlActivity = $isRouter ? 'index.php?controller=user&view=activity' : $basePath . 'activity_control/index.php';
 $urlProfile = $isRouter ? 'index.php?controller=user&view=profile' : $basePath . 'profile/index.php';
 $urlLogin = $isRouter ? 'index.php?controller=user&view=login' : $basePath . 'login/index.php';
-$urlAdmin = 'index.php?controller=home&action=index';
 
 $navActive = static fn(array $keys): string => in_array($activePage, $keys, true) ? 'nav-pill-active' : '';
 
