@@ -1,5 +1,5 @@
 <?php
-$pageTitle = 'Jadwal Kelas - RIMORA';
+$pageTitle = 'Jadwal Mata Kuliah - RIMORA';
 $activePage = 'schedule';
 $basePath = $basePath ?? '../';
 
@@ -110,7 +110,7 @@ $emptyMsg = (int) date('N') >= 6
   <section id="viewSchedule" class="page-view active">
     <div class="schedule-page-header">
       <div class="schedule-page-inner">
-        <h1 class="hero-title">Jadwal Kelas</h1>
+        <h1 class="hero-title">Jadwal Mata Kuliah</h1>
         <p class="hero-subtitle">Jadwal perkuliahan hari ini untuk seluruh kelas dan ruangan.</p>
       </div>
     </div>

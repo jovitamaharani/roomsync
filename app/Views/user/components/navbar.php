@@ -52,7 +52,7 @@ $csrfToken = ($user && class_exists('Auth') && method_exists('Auth', 'csrfToken'
         id="navRuangKelas">Ruang Kelas</a>
 
       <a href="<?= htmlspecialchars($urlSchedule) ?>" class="nav-link <?= $navActive(['schedule']) ?>"
-        id="navJadwal">Jadwal Kelas</a>
+        id="navJadwal">Jadwal Mata Kuliah</a>
 
       <a href="<?= htmlspecialchars($urlRiwayat) ?>" class="nav-link <?= $navActive(['riwayat']) ?>"
         id="navRiwayat">Riwayat</a>
