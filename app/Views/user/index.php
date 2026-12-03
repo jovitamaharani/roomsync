@@ -33,11 +33,15 @@ switch ($view) {
     case 'jadwal':
         $bulan = (int) date('n');
         $semester = ($bulan >= 9 || $bulan <= 2) ? 'Ganjil' : 'Genap';
-        $schedules = $scheduleModel->getToday($semester);
+
+        $schedules = array_values(array_filter(
+            $scheduleModel->getAll(),
+            fn($schedule) => $schedule['semester'] === $semester
+        ));
+
         $filterOptions = $scheduleModel->getFilterOptions();
         require_once __DIR__ . '/schedule/index.php';
         break;
-
     case 'riwayat':
     case 'history':
         $from = date('Y-m-d', strtotime('-30 days'));

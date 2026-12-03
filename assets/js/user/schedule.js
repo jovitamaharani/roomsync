@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const table = $('#masterScheduleTable').DataTable({
         dom: 't<"schedule-dt-footer"i>',
         paging: true,
-        pageLength: 5,
+        pageLength: 2,
         autoWidth: false,
         language: {
             zeroRecords: 'Tidak ada jadwal yang cocok dengan filter.',
@@ -63,8 +63,25 @@ document.addEventListener('DOMContentLoaded', function () {
         room: document.getElementById('scheduleRoomFilter'),
         kelas: document.getElementById('scheduleClassFilter'),
         status: document.getElementById('scheduleStatusFilter'),
+        date: document.getElementById('scheduleDateFilter'),
         reset: document.getElementById('scheduleResetBtn')
     };
+
+    // Filter jadwal berdasarkan hari dari tanggal yang dipilih
+    $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+        if (settings.nTable !== tableEl) return true;
+
+        if (!el.date || !el.date.value) return true;
+
+        const selectedDate = new Date(el.date.value + 'T00:00:00');
+        const selectedDay = selectedDate.getDay() || 7;
+
+        const row = table.row(dataIndex).node();
+        const scheduleDay = parseInt(row.dataset.day, 10);
+
+        return scheduleDay === selectedDay;
+    });
+
 
     const exact = (value) => {
         return value ? '^\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$' : '';
@@ -80,6 +97,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (el.q) el.q.addEventListener('input', applyFilters);
     if (el.status) el.status.addEventListener('change', applyFilters);
+    if (el.date) el.date.addEventListener('change', applyFilters);
 
     // 3. Inisialisasi Searchable Select (Mendukung Select2 atau TomSelect)
     if (typeof $.fn.select2 === 'function') {
@@ -111,7 +129,19 @@ document.addEventListener('DOMContentLoaded', function () {
     if (el.reset) {
         el.reset.addEventListener('click', function () {
             if (el.q) el.q.value = '';
-            if (el.status) el.status.value = '';
+
+            if (el.status) {
+                $(el.status).val('').trigger('change');
+            }
+
+            if (el.date) {
+                const today = new Date();
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0');
+                const day = String(today.getDate()).padStart(2, '0');
+
+                el.date.value = `${year}-${month}-${day}`;
+            }
 
             if (typeof $.fn.select2 === 'function') {
                 $('#scheduleRoomFilter').val('').trigger('change.select2');
@@ -131,10 +161,8 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    // Jalankan filter awal jika ada filter ruangan dari parameter URL
-    if (el.room && el.room.value) {
-        applyFilters();
-    }
+    // Terapkan seluruh filter saat halaman pertama kali dibuka
+    applyFilters();
 
     // Inisialisasi Select2 khusus Status (Tampilan seragam, TANPA kotak pencarian)
     $('#scheduleStatusFilter').select2({

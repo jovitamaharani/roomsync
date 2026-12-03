@@ -136,10 +136,10 @@ $emptyMsg = (int) date('N') >= 6
             </svg>
             <h3>Filter dan Penyaringan Jadwal</h3>
           </div>
-          <button type="button" id="scheduleResetBtn" class="btn btn-sm btn-outline-secondary">Reset</button>
+        
         </div>
 
-        <div class="filter-inputs-grid schedule-grid-4col">
+        <div class="filter-inputs-grid schedule-grid-5col">
           <div class="filter-group">
             <label for="scheduleSearch">Cari Jadwal</label>
             <input id="scheduleSearch" class="form-control" type="search" autocomplete="off"
@@ -178,6 +178,18 @@ $emptyMsg = (int) date('N') >= 6
               <option value="Ada Pengecualian">Ada Pengecualian</option>
             </select>
           </div>
+          <div class="filter-group">
+            <label for="scheduleDateFilter">Tanggal</label>
+            <input type="date" id="scheduleDateFilter" class="form-control" value="<?= $e(date('Y-m-d')) ?>">
+          </div>
+          <button type="button" id="scheduleResetBtn" class="schedule-reset-btn" title="Reset filter"
+            aria-label="Reset filter">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -200,7 +212,7 @@ $emptyMsg = (int) date('N') >= 6
                 $badge = $statusClass[$status] ?? 'is-belum';
                 $jam = substr((string) ($s['start_time'] ?? ''), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? ''), 0, 5);
                 ?>
-                <tr>
+                <tr data-day="<?= (int) ($s['day_of_week'] ?? 0) ?>">
                   <td><strong><?= $e($jam) ?></strong></td>
                   <td><span class="room-code-badge"><?= $e($s['room'] ?? '-') ?></span></td>
                   <td><?= $e($s['course'] ?? '-') ?></td>
