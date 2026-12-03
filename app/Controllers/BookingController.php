@@ -1,5 +1,6 @@
 <?php
 require_once "config/database.php";
+require_once "Config/WhatsApp.php";
 require_once "app/Models/Booking.php";
 
 date_default_timezone_set('Asia/Jakarta');
@@ -7,10 +8,13 @@ date_default_timezone_set('Asia/Jakarta');
 class BookingController
 {
     private $bookingModel;
+    private $user;
 
     public function __construct()
     {
-        Auth::requireRole(['Mahasiswa']);
+        Auth::requireRole(['Mahasiswa', 'Organisasi', 'Admin']);
+        $this->user = Auth::user();
+
         $database = new Database();
         $db = $database->getConnection();
         $this->bookingModel = new Booking($db);
@@ -44,7 +48,7 @@ class BookingController
         }
     }
 
-    private function readInput(): array
+    private function readInput()
     {
         return [
             'room_id' => trim($_POST['room_id'] ?? ''),
@@ -55,7 +59,7 @@ class BookingController
         ];
     }
 
-    private function validateInput(array $in): ?string
+    private function validateInput($in)
     {
         foreach (['room_id', 'date', 'start_time', 'end_time', 'purpose'] as $field) {
             if ($in[$field] === '') {
@@ -76,7 +80,7 @@ class BookingController
         return null;
     }
 
-    private function dbError(PDOException $e): string
+    private function dbError(PDOException $e)
     {
         $message = match ($e->getCode()) {
             'RB001' => 'Ruangan tidak ditemukan atau sedang nonaktif.',
@@ -99,7 +103,7 @@ class BookingController
         return $message;
     }
 
-    private function findOwnConfirmed(string $id): array
+    private function findOwnConfirmed($id)
     {
         $booking = false;
         if ($id !== '') {
@@ -112,13 +116,57 @@ class BookingController
         if (!$booking) {
             $this->redirect('error', 'Data booking tidak ditemukan.');
         }
-        if ((string) $booking['user_id'] !== (string) $_SESSION['user']['id']) {
+        if ((string) $booking['user_id'] !== (string) $this->user['id']) {
             $this->redirect('error', 'Anda tidak berhak mengubah booking ini.');
         }
         if (($booking['status'] ?? '') !== 'confirmed') {
             $this->redirect('error', 'Booking ini sudah tidak dapat diubah.');
         }
         return $booking;
+    }
+
+    private function resolveRoomName($roomId)
+    {
+        try {
+            $rooms = $this->bookingModel->getActiveRooms();
+            foreach ($rooms as $room) {
+                if ((string) ($room['id'] ?? '') === (string) $roomId) {
+                    $name = (string) ($room['name'] ?? '');
+                    $building = (string) ($room['building'] ?? '');
+                    return $building !== '' ? "{$name} ({$building})" : ($name !== '' ? $name : "Ruang #{$roomId}");
+                }
+            }
+        } catch (PDOException $e) {
+            error_log('[BookingController] Gagal mengambil nama ruangan: ' . $e->getMessage());
+        }
+
+        return "Ruang #{$roomId}";
+    }
+
+    private function sendOrganizationBookingNotification($bookingData)
+    {
+        $role = strtolower(trim((string) ($this->user['role'] ?? $this->user['role_name'] ?? '')));
+
+        if ($role !== 'organisasi') {
+            return;
+        }
+
+        $orgName = (string) ($this->user['organization_name'] ?? $this->user['name'] ?? 'Organisasi');
+
+        $wa = new WhatsApp();
+        $message = $wa->buildOrganizationBookingMessage([
+            'organization_name' => $orgName,
+            'room_name' => $this->resolveRoomName($bookingData['room_id']),
+            'date' => $bookingData['date'],
+            'start_time' => $bookingData['start_time'],
+            'end_time' => $bookingData['end_time'],
+            'purpose' => $bookingData['purpose'],
+        ]);
+
+        $result = $wa->sendToTestGroup($message, '2-5');
+        if (!$result['success']) {
+            error_log('[BookingController] Notif WA gagal: ' . ($result['error'] ?? 'Unknown error'));
+        }
     }
 
     public function index()
@@ -152,17 +200,11 @@ class BookingController
         exit;
     }
 
-    public function create()
-    {
-        $this->index();
-    }
-
     public function store()
     {
         $this->requirePost();
 
         $in = $this->readInput();
-        $userId = $_SESSION['user']['id'];
 
         $error = $this->validateInput($in);
         if ($error) {
@@ -172,21 +214,19 @@ class BookingController
         try {
             $this->bookingModel->create(
                 $in['room_id'],
-                $userId,
+                $this->user['id'],
                 $in['date'],
                 $in['start_time'],
                 $in['end_time'],
                 $in['purpose']
             );
+
+            $this->sendOrganizationBookingNotification($in);
+
             $this->redirect('success', 'Ruangan berhasil dibooking.');
         } catch (PDOException $e) {
             $this->redirect('error', $this->dbError($e), 'index', $in);
         }
-    }
-
-    public function edit($id = null)
-    {
-        $this->redirect(null, null, 'riwayat');
     }
 
     public function update()
@@ -195,7 +235,6 @@ class BookingController
 
         $id = trim($_POST['id'] ?? '');
         $in = $this->readInput();
-        $userId = $_SESSION['user']['id'];
 
         $this->findOwnConfirmed($id);
 
@@ -211,7 +250,7 @@ class BookingController
 
             $updated = $this->bookingModel->updateByUser(
                 $id,
-                $userId,
+                $this->user['id'],
                 $in['room_id'],
                 $in['date'],
                 $in['start_time'],
@@ -233,14 +272,13 @@ class BookingController
         $this->requirePost();
 
         $bookingId = trim($_POST['booking_id'] ?? '');
-        $userId = $_SESSION['user']['id'];
 
         if ($bookingId === '') {
             $this->redirect('error', 'Data booking tidak ditemukan.');
         }
 
         try {
-            $this->bookingModel->cancel($bookingId, $userId, false);
+            $this->bookingModel->cancel($bookingId, $this->user['id'], false);
             $this->redirect('success', 'Booking berhasil dibatalkan.');
         } catch (PDOException $e) {
             $this->redirect('error', $this->dbError($e));
@@ -254,7 +292,6 @@ class BookingController
         $roomId = trim($_GET['room_id'] ?? '');
         $date = trim($_GET['date'] ?? '');
 
-        // Validasi parameter dasar & format UUID PostgreSQL
         if ($roomId === '' || $date === '' || !preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $roomId)) {
             echo json_encode([]);
             exit;
