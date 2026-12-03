@@ -1,5 +1,5 @@
 <?php
-require_once "config/database.php";
+require_once "Config/database.php";
 require_once "Config/WhatsApp.php";
 require_once "app/Models/Booking.php";
 

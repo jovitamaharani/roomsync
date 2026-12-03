@@ -24,15 +24,18 @@
   box-sizing: border-box
 }
 
-html {
-  scroll-behavior: smooth
+html,
+body {
+    max-width: 100%;
+    overflow-x: hidden;
 }
 
-body {
-  margin: 0;
-  background: var(--canvas);
-  font-size: 14px;
-  line-height: 1.55
+#mainApp,
+.page-view,
+#viewSchedule {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
 }
 
 button,
@@ -2631,9 +2634,14 @@ img {
     padding-top: 24px
   }
 
+
   .schedule-filters .filter-inputs-grid {
-    grid-template-columns: 1fr
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    align-items: end;
   }
+
 
   .navbar-container {
     justify-content: space-between
@@ -4473,23 +4481,23 @@ textarea:focus {
 .schedule-dt-footer .pagination {
   margin: 0;
   color: black;
-}   
+}
 
 .booking-dt-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding: 16px 20px;
-    border-top: 1px solid #f3f4f6;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 16px 20px;
+  border-top: 1px solid #f3f4f6;
 }
 
 /* Merapikan jarak pagination DataTables */
 .booking-dt-footer .dataTables_paginate {
-    display: flex;
-    align-items: center;
-    gap: 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 
 /* Riwayat & Log Okupansi Column Widths & Anti-wrapping */
@@ -5040,4 +5048,180 @@ textarea:focus {
 #viewProfile .form-control:focus {
   border-color: #2563eb !important;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
+}
+
+
+/* =========================================
+   FILTER JADWAL MATA KULIAH - RIMORA
+========================================= */
+
+/* Layout 5 kolom */
+.schedule-filters .schedule-grid-5col {
+  display: grid !important;
+  grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) 50px !important;
+  gap: 14px !important;
+  align-items: end !important;
+}
+
+.schedule-reset-group {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-end !important;
+}
+
+.schedule-reset-group label {
+  visibility: hidden;
+}
+
+/* Jarak dan posisi filter */
+.schedule-filters .filter-group {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  min-width: 0;
+}
+
+/* Label filter */
+.schedule-filters .filter-group label {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  color: #475569 !important;
+  margin: 0 !important;
+}
+
+/* Input pencarian, tanggal, dan dropdown */
+.schedule-filters .filter-group .form-control,
+.schedule-filters .filter-group .form-select {
+  width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 12px !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 8px !important;
+  background-color: #fff !important;
+  color: #1E293B !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+}
+
+/* Select2 agar sama tinggi dengan input lainnya */
+.schedule-filters .select2-container {
+  width: 100% !important;
+}
+
+.schedule-filters .select2-container .select2-selection--single {
+  height: 40px !important;
+  min-height: 40px !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 8px !important;
+  background-color: #fff !important;
+}
+
+
+
+/* Samakan tampilan teks seluruh dropdown filter jadwal */
+.schedule-filters .select2-container--bootstrap-5 .select2-selection__rendered {
+  display: flex !important;
+  align-items: center !important;
+  height: 25px !important;
+  line-height: normal !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #64748B !important;
+}
+
+/* Samakan tampilan placeholder Select2 */
+.schedule-filters .select2-container--bootstrap-5 .select2-selection__placeholder {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  color: #64748B !important;
+}
+
+
+/* Menyamakan font pilihan pada dropdown yang dibuka */
+.schedule-filters .select2-container .select2-results__option {
+  font-family: 'Plus Jakarta Sans', sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+}
+
+
+.schedule-filters .select2-container .select2-selection__arrow {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+}
+
+.schedule-filters .select2-container .select2-selection__arrow {
+  height: 38px !important;
+}
+
+/* Fokus input */
+.schedule-filters .filter-group .form-control:focus,
+.schedule-filters .filter-group .form-select:focus,
+.schedule-filters .select2-container--focus .select2-selection--single {
+  border-color: #6484DC !important;
+  box-shadow: 0 0 0 3px rgba(49, 88, 213, 0.10) !important;
+}
+
+/* Responsive tablet */
+@media (max-width: 1100px) {
+  .schedule-filters .schedule-grid-5col {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* Responsive mobile */
+@media (max-width: 576px) {
+  .schedule-filters .schedule-grid-5col {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* Tombol Reset Filter Jadwal */
+.schedule-reset-btn {
+  width: 50px;
+  height: 40px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+}
+
+.schedule-reset-btn:hover {
+  background: #F1F5F9;
+  border-color: #0A255C;
+}
+
+.schedule-reset-btn svg {
+  width: 25px;
+  height: 25px;
+}
+
+.select-wrapper {
+    position: relative;
+}
+
+.select-wrapper select {
+    appearance: none;
+    padding-right: 40px;
+}
+
+.select-wrapper i {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: #475569;
+    font-size: 14px;
 }

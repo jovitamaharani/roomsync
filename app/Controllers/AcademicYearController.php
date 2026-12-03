@@ -1,5 +1,5 @@
 <?php
-require_once "config/database.php";
+require_once "Config/database.php";
 require_once "app/Models/AcademicYear.php";
 
 class AcademicYearController

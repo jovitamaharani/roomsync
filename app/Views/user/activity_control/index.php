@@ -181,40 +181,46 @@ require_once __DIR__ . '/../components/navbar.php';
             <div class="form-row-2col">
               <div class="form-group">
                 <label class="form-label" for="reportJenisAktivitas">Jenis Aktivitas Kelas</label>
-                <select id="reportJenisAktivitas" name="activity_type_id" class="form-select" required>
-                  <?php foreach ($activityTypes as $t): ?>
-                    <option value="<?= $esc($t['id']) ?>" <?= ($old['activity_type_id'] ?? '') === $t['id'] ? 'selected' : '' ?>><?= $esc($t['name']) ?></option>
-                  <?php endforeach; ?>
-                </select>
+                <div class="select-wrapper">
+                  <select id="reportJenisAktivitas" name="activity_type_id" class="form-select" required>
+                    <?php foreach ($activityTypes as $t): ?>
+                      <option value="<?= $esc($t['id']) ?>">
+                        <?= $esc($t['name']) ?>
+                      </option>
+                    <?php endforeach; ?>
+                  </select>
+                  <i class="bi bi-chevron-down"></i>
+                </div>
               </div>
               <div class="form-group">
                 <label class="form-label" for="reportMetode">Metode Perkuliahan</label>
-                <select id="reportMetode" name="mode" class="form-select" required>
-                  <?php foreach (Report::MODES as $value => $label): ?>
-                    <option value="<?= $esc($value) ?>" <?= ($old['mode'] ?? '') === $value ? 'selected' : '' ?>>
-                      <?= $esc($label) ?></option>
-                  <?php endforeach; ?>
-                </select>
+                <div class="select-wrapper">
+                  <select id="reportMetode" name="mode" class="form-select" required>
+                    <?php foreach (Report::MODES as $value => $label): ?>
+                      <option value="<?= $esc($value) ?>" <?= ($old['mode'] ?? '') === $value ? 'selected' : '' ?>>
+                        <?= $esc($label) ?>
+                      </option>
+                    <?php endforeach; ?>
+                  </select>
+                  <i class="bi bi-chevron-down"></i>
+                </div>
               </div>
             </div>
 
-            <!-- Attendance & Activity Details -->
-            <div class="form-row-2col">
-              <div class="form-group">
-                <label class="form-label" for="reportKehadiran">Kehadiran Mahasiswa</label>
-                <input type="number" id="reportKehadiran" name="student_attendance" class="form-control"
-                  value="<?= $esc($old['student_attendance'] ?? '') ?>" min="0" max="500"
-                  placeholder="Jumlah mahasiswa hadir" required>
-              </div>
-              <div class="form-group">
-                <label class="form-label" for="reportStatusDosen">Kehadiran Dosen</label>
+            <div class="form-group">
+              <label class="form-label" for="reportStatusDosen">Kehadiran Dosen</label>
+              <div class="select-wrapper">
                 <select id="reportStatusDosen" name="lecturer_attendance" class="form-select" required>
                   <?php foreach (Report::LECTURER_STATUS as $value => $label): ?>
-                    <option value="<?= $esc($value) ?>" <?= ($old['lecturer_attendance'] ?? '') === $value ? 'selected' : '' ?>><?= $esc($label) ?></option>
+                    <option value="<?= $esc($value) ?>" <?= ($old['lecturer_attendance'] ?? '') === $value ? 'selected' : '' ?>>
+                      <?= $esc($label) ?>
+                    </option>
                   <?php endforeach; ?>
                 </select>
+                <i class="bi bi-chevron-down"></i>
               </div>
             </div>
+
 
             <div class="form-group">
               <label class="form-label" for="reportCatatanMateri">Materi Perkuliahan & Catatan Jurnal</label>
