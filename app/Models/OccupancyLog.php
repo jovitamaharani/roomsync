@@ -13,11 +13,21 @@ class OccupancyLog
         string $from,
         string $to,
         ?string $source = null,
-        ?string $userId = null,
+        $userIdOrLimit = null,
         ?string $role = null,
         int $limit = 5000
     ): array {
         $this->conn->exec("CALL sp_sync_expired_bookings()");
+
+        $userId = null;
+        if (is_int($userIdOrLimit) || (is_string($userIdOrLimit) && ctype_digit(trim($userIdOrLimit)))) {
+            $limit = (int) $userIdOrLimit;
+            if ($role === null) {
+                $role = 'admin';
+            }
+        } elseif ($userIdOrLimit !== null && trim((string) $userIdOrLimit) !== '') {
+            $userId = trim((string) $userIdOrLimit);
+        }
 
         $sql = "
             WITH all_logs AS (
@@ -122,7 +132,7 @@ class OccupancyLog
         ";
 
         $isAdmin = strtolower(trim((string) $role)) === 'admin';
-        if (!$isAdmin && $userId !== null && trim($userId) !== '') {
+        if (!$isAdmin && $userId !== null) {
             $sql .= " AND user_id = :user_id::uuid";
         }
 
@@ -137,8 +147,8 @@ class OccupancyLog
         $stmt->bindValue(':to_date', $to);
         $stmt->bindValue(':row_limit', $limit, PDO::PARAM_INT);
 
-        if (!$isAdmin && $userId !== null && trim($userId) !== '') {
-            $stmt->bindValue(':user_id', trim($userId));
+        if (!$isAdmin && $userId !== null) {
+            $stmt->bindValue(':user_id', $userId);
         }
         if ($source !== null && trim($source) !== '') {
             $stmt->bindValue(':source', strtolower(trim($source)));

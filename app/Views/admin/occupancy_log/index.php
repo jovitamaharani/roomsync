@@ -6,6 +6,7 @@ $pageHeading = 'Riwayat Peminjaman';
 include __DIR__ . '/../components/header.php';
 include __DIR__ . '/../components/sidebar.php';
 
+$e = $e ?? static fn($v): string => htmlspecialchars((string) ($v ?? ''), ENT_QUOTES, 'UTF-8');
 $isTrue = static fn($v): bool => in_array($v, [true, 't', 'true', 1, '1'], true);
 $formatDate = static fn($v): string => $v ? date('d/m/Y', strtotime((string) $v)) : '-';
 $formatTime = static fn($v): string => $v ? date('H:i', strtotime((string) $v)) : '-';
@@ -46,11 +47,13 @@ $logs = $logs ?? [];
                             <?php foreach ($logs as $log):
                                 $ongoing = $isTrue($log['is_ongoing'] ?? false);
                                 $timeRange = $formatTime($log['start_time'] ?? null) . ' - ' . $formatTime($log['end_time'] ?? null);
+                                $classroom = trim((string) ($log['classroom'] ?? ''));
+                                $detailText = trim((string) ($log['purpose'] ?? ''));
                                 ?>
                                 <tr>
-                                    <td data-order="<?= $e($log['start_time']) ?>">
+                                    <td data-order="<?= $e($log['start_time'] ?? '') ?>">
                                         <div>
-                                            <strong><?= $e($formatDate($log['usage_date'] ?? $log['start_time'])) ?></strong>
+                                            <strong><?= $e($formatDate($log['usage_date'] ?? ($log['start_time'] ?? null))) ?></strong>
                                         </div>
                                         <small class="text-muted"><?= $e($timeRange) ?></small>
                                     </td>
@@ -62,14 +65,12 @@ $logs = $logs ?? [];
                                     </td>
                                     <td>
                                         <?= $e($log['user_name'] ?? '-') ?>
-                                        <?php if (!empty($log['classroom'] ?? $log['class_name'])): ?>
-                                            <small
-                                                class="text-muted d-block"><?= $e($log['classroom'] ?? $log['class_name']) ?></small>
+                                        <?php if ($classroom !== ''): ?>
+                                            <small class="text-muted d-block"><?= $e($classroom) ?></small>
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <span class="badge bg-success-subtle text-success-emphasis mb-1">Booking</span>
-                                        <div><?= $e(!empty($log['purpose']) ? $log['purpose'] : '-') ?></div>
+                                        <?= $e($detailText !== '' ? $detailText : '-') ?>
                                     </td>
                                     <td>
                                         <span
