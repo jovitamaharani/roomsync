@@ -40,10 +40,15 @@ switch ($view) {
 
     case 'riwayat':
     case 'history':
+        Auth::requireLogin();
+        $currentUser = Auth::user();
+        $userId = $currentUser['id'] ?? ($_SESSION['user']['id'] ?? null);
+        $userRole = $currentUser['role'] ?? ($_SESSION['user']['role'] ?? null);
+
         $from = date('Y-m-d', strtotime('-30 days'));
         $to = date('Y-m-d', strtotime('+30 days'));
 
-        $logs = $logModel->getHistory($from, $to, null);
+        $logs = $logModel->getHistory($from, $to, null, $userId, $userRole);
         $rooms = $logModel->getRoomNames();
 
         require_once __DIR__ . '/riwayat/index.php';
