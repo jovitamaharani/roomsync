@@ -62,9 +62,9 @@ $logs = $logs ?? [];
                                     </td>
                                     <td>
                                         <?= $e($log['user_name'] ?? '-') ?>
-                                        <?php if (!empty($log['classroom'] ?? $log['class_name'])): ?>
-                                            <small
-                                                class="text-muted d-block"><?= $e($log['classroom'] ?? $log['class_name']) ?></small>
+                                        <?php $borrowerSub = $log['classroom'] ?? $log['class_name'] ?? $log['user_role'] ?? null; ?>
+                                        <?php if (!empty($borrowerSub)): ?>
+                                            <small class="text-muted d-block"><?= $e($borrowerSub) ?></small>
                                         <?php endif; ?>
                                     </td>
                                     <td>

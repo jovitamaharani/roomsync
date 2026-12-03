@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Ruang Kelas - RIMORA';
 $activePage = 'rooms';
 $basePath = $basePath ?? '../';
