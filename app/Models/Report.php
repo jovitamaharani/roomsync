@@ -30,7 +30,7 @@ class Report
     public const LECTURER_STATUS = [
         'hadir' => 'Hadir Tepat Waktu',
         'hadir_asisten' => 'Hadir dengan Asisten',
-        'izin_penugasan' => 'Penugasan Mandiri (Dosen Izin)',
+        'tidak_hadir' => 'Dosen Tidak Hadir',
     ];
 
     public function __construct($db)

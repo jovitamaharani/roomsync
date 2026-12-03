@@ -1,7 +1,47 @@
 <?php
+date_default_timezone_set('Asia/Jakarta');
+
 $activeAdminPage = 'overview';
 $pageTitle = 'Ringkasan - Admin JTI';
 $pageHeading = 'Ringkasan';
+
+$e = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+$isTrue = static fn($v): bool => in_array($v, [true, 't', 'true', 1, '1'], true);
+
+if (!isset($schedules)) {
+    require_once __DIR__ . '/../../../../Config/database.php';
+    require_once __DIR__ . '/../../../Models/Schedule.php';
+    $db = (new Database())->getConnection();
+    $schedules = $db ? (new Schedule($db))->getToday() : [];
+}
+
+$computeStatus = static function (array $s) use ($isTrue): string {
+    if (!empty($s['exception_type'])) {
+        return 'Ada Pengecualian';
+    }
+    if ($isTrue($s['is_reported'] ?? false)) {
+        return 'Selesai';
+    }
+
+    $now = date('H:i');
+    $start = substr((string) ($s['start_time'] ?? '00:00'), 0, 5);
+    $end = substr((string) ($s['end_time'] ?? '23:59'), 0, 5);
+
+    if ($now < $start) {
+        return 'Belum Dimulai';
+    }
+    if ($now > $end) {
+        return 'Selesai';
+    }
+    return 'Sedang Berlangsung';
+};
+
+$statusClass = [
+    'Belum Dimulai' => 'bg-secondary',
+    'Sedang Berlangsung' => 'bg-primary',
+    'Selesai' => 'bg-success',
+    'Ada Pengecualian' => 'bg-warning text-dark',
+];
 
 include __DIR__ . '/../components/header.php';
 include __DIR__ . '/../components/sidebar.php';
@@ -62,8 +102,7 @@ include __DIR__ . '/../components/sidebar.php';
                         </div>
 
                         <div class="table-responsive">
-                            <table id="todayTable"
-                                class="display table table-striped table-hover align-middle w-100">
+                            <table id="todayTable" class="display table table-striped table-hover align-middle w-100">
                                 <thead>
                                     <tr>
                                         <th>Waktu</th>
@@ -73,7 +112,27 @@ include __DIR__ . '/../components/sidebar.php';
                                         <th>Status</th>
                                     </tr>
                                 </thead>
-                                <tbody></tbody>
+                                <tbody>
+                                    <?php foreach ($schedules as $s):
+                                        $status = $computeStatus($s);
+                                        $badge = $statusClass[$status] ?? 'is-belum';
+                                        $jam = substr((string) ($s['start_time'] ?? ''), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? ''), 0, 5);
+                                        ?>
+
+                                        <tr>
+                                            <td><?= $e($jam) ?></td>
+                                            <td><?= $e($s['course'] ?? '-') ?></td>
+                                            <td><?= $e($s['classroom'] ?? '-') ?></td>
+                                            <td><?= $e($s['room'] ?? '-') ?></td>
+                                            <td>
+                                                <span class="badge <?= $badge ?>" <?php if (!empty($s['exception_type'])): ?>
+                                                    title="<?= $e(ucfirst((string) $s['exception_type']) . (!empty($s['exception_reason']) ? ': ' . $s['exception_reason'] : '')) ?>"
+                                                <?php endif; ?>><?= $e($status) ?></span>
+                                            </td>
+                                        </tr>
+
+                                    <?php endforeach; ?>
+                                </tbody>
                             </table>
                         </div>
 

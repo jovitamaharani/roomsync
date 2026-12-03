@@ -659,6 +659,10 @@ document.addEventListener('DOMContentLoaded', function () {
       state.page = 1;
       const clearBtn = document.getElementById('btnClearSearch');
       if (clearBtn) clearBtn.style.display = v ? 'flex' : 'none';
+      const nextUrl = new URL(window.location.href);
+      if (v.trim()) nextUrl.searchParams.set('keyword', v.trim());
+      else nextUrl.searchParams.delete('keyword');
+      window.history.replaceState({}, '', nextUrl.toString());
       render();
     },
     clearSearch() {
@@ -742,6 +746,13 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
   });
+
+  const initialSearchEl = document.getElementById('quickSearchInput');
+  if (initialSearchEl && initialSearchEl.value.trim() !== '') {
+    state.keyword = initialSearchEl.value.trim().toLowerCase();
+    const clearBtn = document.getElementById('btnClearSearch');
+    if (clearBtn) clearBtn.style.display = 'flex';
+  }
 
   render();
 });

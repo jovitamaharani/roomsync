@@ -76,6 +76,7 @@ class Schedule
                 ORDER BY ay.name DESC, sc.name"
             ),
             'rooms' => $this->fetchAll("SELECT id, name FROM rooms WHERE is_active = TRUE ORDER BY name"),
+            'time_slots' => $this->fetchAll("SELECT slot_no, start_time, end_time FROM time_slots ORDER BY slot_no ASC"),
         ];
     }
 

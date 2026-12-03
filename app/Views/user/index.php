@@ -93,10 +93,10 @@ switch ($view) {
         }
 
         if ($filterDate !== '') {
-            $rooms = $roomModel->getByDate($filterDate, $keyword);
-            $stats = $roomModel->getStatsByDate($filterDate, $keyword === '' ? $rooms : null);
+            $rooms = $roomModel->getByDate($filterDate);
+            $stats = $roomModel->getStatsByDate($filterDate, $rooms);
         } else {
-            $rooms = $keyword !== '' ? $roomModel->search($keyword) : $roomModel->getAll();
+            $rooms = $roomModel->getAll();
             $stats = $roomModel->getStats();
         }
 

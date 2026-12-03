@@ -41,10 +41,6 @@ include __DIR__ . '/../components/sidebar.php';
                     <div>
                         <h3>Jurnal Activity Control</h3>
                         <p>Catatan aktivitas penggunaan ruang kelas yang dilaporkan ketua kelas dan dosen.</p>
-                        <p class="text-muted small mb-0">
-                            Menampilkan laporan <?= $h(date('d/m/Y', strtotime($from))) ?>
-                            sampai <?= $h(date('d/m/Y', strtotime($to))) ?>.
-                        </p>
                     </div>
                 </div>
 
@@ -72,16 +68,13 @@ include __DIR__ . '/../components/sidebar.php';
                                         <small class="text-muted"><?= $h($hhmm($r['start_time'])) ?> - <?= $h($hhmm($r['end_time'])) ?></small>
                                     </td>
                                     <td>
-                                        <?= $h($r['room_name']) ?><br>
-                                        <small class="text-muted"><?= $h($r['building']) ?></small>
+                                        <span class="fw-semibold"><?= $h($r['room_name']) ?></span><br>
                                     </td>
                                     <td>
-                                        <?= $h($r['activity_type']) ?><br>
-                                        <small class="text-muted"><?= $h($modeLabel[$r['mode']] ?? $r['mode']) ?></small>
+                                        <span class="fw-semibold"><?= $h($r['activity_type']) ?></span><br>
                                     </td>
                                     <td>
-                                        <?= $h($r['reporter']) ?><br>
-                                        <small class="text-muted"><?= $h($r['class_name']) ?></small>
+                                        <span class="fw-semibold"><?= $h($r['class_name']) ?></span>
                                     </td>
                                     <td>
                                         <div class="fw-semibold">
