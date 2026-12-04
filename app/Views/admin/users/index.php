@@ -1,8 +1,7 @@
-
 <?php
 $activeAdminPage = 'users';
 $pageTitle = 'User - Admin JTI';
-$pageHeading = 'Daftar User';
+$pageHeading = 'Kelola Pengguna';
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
@@ -21,8 +20,7 @@ $renderFields = function (bool $forEdit) use ($options, $h) { ?>
         <label class="form-label">
             Nama <span class="text-danger">*</span>
         </label>
-        <input type="text" class="form-control" name="name"
-            maxlength="100" required>
+        <input type="text" class="form-control" name="name" maxlength="100" required>
     </div>
 
     <!-- EMAIL -->
@@ -30,15 +28,24 @@ $renderFields = function (bool $forEdit) use ($options, $h) { ?>
         <label class="form-label">
             Email <span class="text-danger">*</span>
         </label>
-        <input type="email" class="form-control" name="email"
-            maxlength="150" required>
+        <input type="email" class="form-control" name="email" maxlength="150" required>
     </div>
 
-    <!-- NIM -->
+    <!-- NIM/NIP -->
     <div class="mb-3">
-        <label class="form-label">NIM</label>
-        <input type="text" class="form-control" name="nim" inputmode="numeric" maxlength="15" placeholder="Kosongkan untuk non-mahasiswa">
+        <label class="form-label">NIM/NIP</label>
+        <input type="text" class="form-control" name="nim" inputmode="numeric" maxlength="15"
+            placeholder="Kosongkan jika tidak ada">
     </div>
+
+    <!-- NOMOR HP -->
+    <?php if (!$forEdit): ?>
+        <div class="mb-3">
+            <label class="form-label">Nomor HP</label>
+            <input type="tel" class="form-control" name="telepon" inputmode="numeric" maxlength="15"
+                placeholder="Masukkan nomor HP">
+        </div>
+    <?php endif; ?>
 
     <!-- ROLE DAN KELAS -->
     <div class="row g-3 mb-3">
@@ -82,30 +89,16 @@ $renderFields = function (bool $forEdit) use ($options, $h) { ?>
             </label>
 
             <div class="input-group password-field">
-                <input type="password"
-                    class="form-control"
-                    name="password"
-                    autocomplete="new-password"
-                    minlength="8"
-                    maxlength="72"
-                    required>
+                <input type="password" class="form-control" name="password" autocomplete="new-password" minlength="8"
+                    maxlength="72" required>
 
-                <button type="button"
-                    class="toggle-password"
-                    aria-label="Tampilkan password"
-                    aria-pressed="false">
+                <button type="button" class="toggle-password" aria-label="Tampilkan password" aria-pressed="false">
                     <span class="password-eye-icon">
                         <svg viewBox="0 0 32 32" aria-hidden="true">
-                            <path d="M3 17 Q8 26 16 26 Q24 26 29 17"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"/>
-                            <path d="M7 22 L5 25 M12 25 L11 29 M20 25 L21 29 M25 22 L27 25"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"/>
+                            <path d="M3 17 Q8 26 16 26 Q24 26 29 17" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" />
+                            <path d="M7 22 L5 25 M12 25 L11 29 M20 25 L21 29 M25 22 L27 25" fill="none"
+                                stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                         </svg>
                     </span>
                 </button>
@@ -123,29 +116,16 @@ $renderFields = function (bool $forEdit) use ($options, $h) { ?>
             </label>
 
             <div class="input-group password-field">
-                <input type="password"
-                    class="form-control"
-                    name="password_confirm"
-                    autocomplete="new-password"
-                    maxlength="72"
-                    required>
+                <input type="password" class="form-control" name="password_confirm" autocomplete="new-password"
+                    maxlength="72" required>
 
-                <button type="button"
-                    class="toggle-password"
-                    aria-label="Tampilkan password"
-                    aria-pressed="false">
+                <button type="button" class="toggle-password" aria-label="Tampilkan password" aria-pressed="false">
                     <span class="password-eye-icon">
                         <svg viewBox="0 0 32 32" aria-hidden="true">
-                            <path d="M3 17 Q8 26 16 26 Q24 26 29 17"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                stroke-linecap="round"/>
-                            <path d="M7 22 L5 25 M12 25 L11 29 M20 25 L21 29 M25 22 L27 25"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="1.8"
-                                stroke-linecap="round"/>
+                            <path d="M3 17 Q8 26 16 26 Q24 26 29 17" fill="none" stroke="currentColor" stroke-width="2"
+                                stroke-linecap="round" />
+                            <path d="M7 22 L5 25 M12 25 L11 29 M20 25 L21 29 M25 22 L27 25" fill="none"
+                                stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                         </svg>
                     </span>
                 </button>
@@ -176,21 +156,18 @@ include __DIR__ . '/../../admin/components/sidebar.php';
 
                 <div class="card-heading">
                     <div>
-                        <h3>Daftar User</h3>
-                        <p>Manajemen akun pengguna.</p>
+                        <h3>Kelola Pengguna</h3>
+                        <p>Manajemen akun admin, ketua kelas, dan mahasiswa.</p>
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap">
-                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
+                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal"
                             data-bs-target="#modalImportUsers">
                             <i class="bi bi-file-earmark-excel me-1"></i>
                             Impor Excel
                         </button>
-                        <button type="button"
-                            class="btn btn-primary"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalTambahUser"
-                            <?= $canAdd ? '' : 'disabled'; ?>>
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal"
+                            data-bs-target="#modalTambahUser" <?= $canAdd ? '' : 'disabled'; ?>>
                             <i class="bi bi-plus-lg me-1"></i>
                             Tambah User
                         </button>
@@ -209,35 +186,111 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                     <div class="alert <?= ($flash['type'] ?? '') === 'error' ? 'alert-danger' : 'alert-success' ?> alert-dismissible fade show mb-3"
                         role="alert">
 
-                        <i class="bi <?= ($flash['type'] ?? '') === 'error' ? 'bi-exclamation-triangle' : 'bi-check-circle' ?> me-2"></i>
+                        <i
+                            class="bi <?= ($flash['type'] ?? '') === 'error' ? 'bi-exclamation-triangle' : 'bi-check-circle' ?> me-2"></i>
 
                         <?= $h($flash['message'] ?? ''); ?>
 
-                        <button type="button"
-                            class="btn-close"
-                            data-bs-dismiss="alert"
-                            aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                     </div>
                 <?php endif; ?>
 
+                <!-- FILTER KELOLA PENGGUNA -->
+                <div class="user-filter-container mb-3">
+                    <div class="row g-2">
+
+                        <!-- FILTER ROLE -->
+                        <div class="col-md-3">
+                            <select id="filterUserRole" class="form-select">
+                                <option value="">Semua Peran</option>
+                                <?php
+                                $rolesFilter = [];
+                                foreach ($users as $u) {
+                                    if (!empty($u['role_name'])) {
+                                        $rolesFilter[$u['role_name']] = $u['role_name'];
+                                    }
+                                }
+                                foreach ($rolesFilter as $role):
+                                    ?>
+                                    <option value="<?= $h($role); ?>">
+                                        <?= $h($role); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <!-- FILTER STATUS -->
+                        <div class="col-md-3">
+                            <select id="filterUserStatus" class="form-select">
+                                <option value="">Semua Status</option>
+                                <option value="Aktif">Aktif</option>
+                                <option value="Nonaktif">Nonaktif</option>
+                            </select>
+                        </div>
+
+                        <!-- FILTER TAHUN AKADEMIK -->
+                        <div class="col-md-3">
+                            <select id="filterUserAcademicYear" class="form-select">
+                                <option value="">Semua Tahun Akademik</option>
+                                <?php
+                                $yearsFilter = [];
+                                foreach ($users as $u) {
+                                    if (!empty($u['academic_year'])) {
+                                        $yearsFilter[$u['academic_year']] = $u['academic_year'];
+                                    }
+                                }
+                                foreach ($yearsFilter as $year):
+                                    ?>
+                                    <option value="<?= $h($year); ?>">
+                                        <?= $h($year); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <!-- FILTER KELAS -->
+                        <div class="col-md-3">
+                            <select id="filterUserClass" class="form-select">
+                                <option value="">Semua Kelas</option>
+                                <?php
+                                $classesFilter = [];
+                                foreach ($users as $u) {
+                                    if (!empty($u['class_name'])) {
+                                        $classesFilter[$u['class_name']] = $u['class_name'];
+                                    }
+                                }
+                                foreach ($classesFilter as $class):
+                                    ?>
+                                    <option value="<?= $h($class); ?>">
+                                        <?= $h($class); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+
+
                 <!-- TABEL USER -->
                 <div class="table-responsive">
-                    <table id="usersTable"
-                        class="display table table-striped table-hover align-middle w-100">
+                    <table id="usersTable" class="display table table-striped table-hover align-middle w-100">
 
                         <thead>
                             <tr>
-                                <th>Nama</th>
+                                <th>NIM/NIP</th>
+                                <th>Nama Lengkap</th>
                                 <th>Email</th>
-                                <th>Role</th>
-                                <th>Kelas</th>
-                                <th>Dibuat</th>
+                                <th>Nomor HP</th>
+                                <th>Peran</th>
+                                <th>Status</th>
                                 <th class="text-center" style="width: 170px;">Aksi</th>
                             </tr>
                         </thead>
 
                         <tbody>
                             <?php foreach ($users as $item):
+
                                 $isSelf = strtolower($item['id']) === $selfId;
                                 $created = substr((string) $item['created_at'], 0, 10);
 
@@ -249,9 +302,24 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                                     'role_id' => $item['role_id'],
                                     'student_class_id' => $item['student_class_id'],
                                 ];
-                            ?>
 
-                                <tr>
+                                // STATUS SEMENTARA FRONTEND
+                                $statusUser = 'Aktif';
+
+                                ?>
+
+                                <tr data-role="<?= $h($item['role_name']); ?>" data-status="<?= $h($statusUser); ?>"
+                                    data-year="<?= $h($item['academic_year'] ?? ''); ?>"
+                                    data-class="<?= $h($item['class_name'] ?? ''); ?>">
+
+                                    <!-- NIM -->
+                                    <td>
+                                        <?= !empty($item['nim'])
+                                            ? $h($item['nim'])
+                                            : '-'; ?>
+                                    </td>
+
+                                    <!-- NAMA -->
                                     <td>
                                         <span class="fw-semibold text-dark">
                                             <?= $h($item['name']); ?>
@@ -264,42 +332,63 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                                         <?php endif; ?>
                                     </td>
 
-                                    <td><?= $h($item['email']); ?></td>
-                                    <td><?= $h($item['role_name']); ?></td>
-
+                                    <!-- EMAIL -->
                                     <td>
-                                        <?= $item['class_name']
-                                            ? $h($item['class_name'] . ' (' . $item['academic_year'] . ')')
+                                        <?= $h($item['email']); ?>
+                                    </td>
+
+                                    <!-- NOMOR HP -->
+                                    <td>
+                                        <?= !empty($item['telepon'])
+                                            ? $h($item['telepon'])
                                             : '-'; ?>
                                     </td>
 
-                                    <td data-order="<?= $h($created); ?>">
-                                        <?= $created ? $h(date('d/m/Y', strtotime($created))) : '-'; ?>
+                                    <!-- ROLE -->
+                                    <td>
+                                        <?= $h($item['role_name']); ?>
                                     </td>
 
+                                    <!-- STATUS -->
+                                    <td>
+                                        <?php if ($statusUser === 'Aktif'): ?>
+                                            <span class="user-status-badge active">
+                                                Aktif
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="user-status-badge inactive">
+                                                Nonaktif
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
+
+                                    <!-- AKSI -->
                                     <td class="text-center">
-                                        <button type="button"
-                                            class="btn btn-sm btn-outline-warning text-dark me-1"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalEditUser"
+
+                                        <button type="button" class="btn btn-sm btn-outline-warning text-dark me-1"
+                                            data-bs-toggle="modal" data-bs-target="#modalEditUser"
                                             data-user="<?= $h(json_encode($payload)); ?>">
-                                            <i class="bi bi-pencil-square me-1"></i>Edit
+
+                                            <i class="bi bi-pencil-square me-1"></i>
+                                            Edit
                                         </button>
 
-                                        <button type="button"
-                                            class="btn btn-sm btn-outline-danger"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#modalHapusUser"
-                                            data-id="<?= $h($item['id']); ?>"
-                                            data-label="<?= $h($item['name'] . ' (' . $item['email'] . ')'); ?>"
-                                            <?= $isSelf ? 'disabled title="Tidak bisa menghapus akun sendiri"' : ''; ?>>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal"
+                                            data-bs-target="#modalHapusUser" data-id="<?= $h($item['id']); ?>"
+                                            data-label="<?= $h($item['name'] . ' (' . $item['email'] . ')'); ?>" <?= $isSelf
+                                                        ? 'disabled title="Tidak bisa menghapus akun sendiri"'
+                                                        : ''; ?>>
+
+                                            <i class="bi bi-trash me-1"></i>
                                             Hapus
                                         </button>
+
                                     </td>
                                 </tr>
 
                             <?php endforeach; ?>
                         </tbody>
+
                     </table>
                 </div>
 
@@ -309,10 +398,7 @@ include __DIR__ . '/../../admin/components/sidebar.php';
     </section>
 
     <!-- MODAL TAMBAH USER -->
-    <div class="modal fade"
-        id="modalTambahUser"
-        tabindex="-1"
-        aria-labelledby="modalTambahUserLabel"
+    <div class="modal fade" id="modalTambahUser" tabindex="-1" aria-labelledby="modalTambahUserLabel"
         aria-hidden="true">
 
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
@@ -323,24 +409,17 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                         Tambah User
                     </h5>
 
-                    <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Tutup"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
 
-                <form action="index.php?controller=users&action=store"
-                    method="POST"
-                    autocomplete="off">
+                <form action="index.php?controller=users&action=store" method="POST" autocomplete="off">
 
                     <div class="modal-body">
                         <?php $renderFields(false); ?>
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button"
-                            class="btn btn-secondary"
-                            data-bs-dismiss="modal">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                             Batal
                         </button>
 
@@ -355,11 +434,7 @@ include __DIR__ . '/../../admin/components/sidebar.php';
     </div>
 
     <!-- MODAL EDIT USER -->
-    <div class="modal fade"
-        id="modalEditUser"
-        tabindex="-1"
-        aria-labelledby="modalEditUserLabel"
-        aria-hidden="true">
+    <div class="modal fade" id="modalEditUser" tabindex="-1" aria-labelledby="modalEditUserLabel" aria-hidden="true">
 
         <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
             <div class="modal-content">
@@ -369,15 +444,10 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                         Edit User
                     </h5>
 
-                    <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Tutup"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
 
-                <form action="index.php?controller=users&action=update"
-                    method="POST"
-                    autocomplete="off">
+                <form action="index.php?controller=users&action=update" method="POST" autocomplete="off">
 
                     <input type="hidden" name="id">
 
@@ -386,9 +456,7 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button"
-                            class="btn btn-secondary"
-                            data-bs-dismiss="modal">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                             Batal
                         </button>
 
@@ -403,11 +471,7 @@ include __DIR__ . '/../../admin/components/sidebar.php';
     </div>
 
     <!-- MODAL HAPUS USER -->
-    <div class="modal fade"
-        id="modalHapusUser"
-        tabindex="-1"
-        aria-labelledby="modalHapusUserLabel"
-        aria-hidden="true">
+    <div class="modal fade" id="modalHapusUser" tabindex="-1" aria-labelledby="modalHapusUserLabel" aria-hidden="true">
 
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
@@ -417,14 +481,10 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                         Konfirmasi Hapus User
                     </h5>
 
-                    <button type="button"
-                        class="btn-close"
-                        data-bs-dismiss="modal"
-                        aria-label="Tutup"></button>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
                 </div>
 
-                <form action="index.php?controller=users&action=delete"
-                    method="POST">
+                <form action="index.php?controller=users&action=delete" method="POST">
 
                     <input type="hidden" id="hapusUserId" name="id">
 
@@ -441,9 +501,7 @@ include __DIR__ . '/../../admin/components/sidebar.php';
                     </div>
 
                     <div class="modal-footer">
-                        <button type="button"
-                            class="btn btn-secondary"
-                            data-bs-dismiss="modal">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                             Batal
                         </button>
 

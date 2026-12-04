@@ -33,17 +33,26 @@ switch ($view) {
     case 'jadwal':
         $bulan = (int) date('n');
         $semester = ($bulan >= 9 || $bulan <= 2) ? 'Ganjil' : 'Genap';
-        $schedules = $scheduleModel->getToday($semester);
+
+        $schedules = array_values(array_filter(
+            $scheduleModel->getAll(),
+            fn($schedule) => $schedule['semester'] === $semester
+        ));
+
         $filterOptions = $scheduleModel->getFilterOptions();
         require_once __DIR__ . '/schedule/index.php';
         break;
-
     case 'riwayat':
     case 'history':
+        Auth::requireLogin();
+        $currentUser = Auth::user();
+        $userId = $currentUser['id'] ?? ($_SESSION['user']['id'] ?? null);
+        $userRole = $currentUser['role'] ?? ($_SESSION['user']['role'] ?? null);
+
         $from = date('Y-m-d', strtotime('-30 days'));
         $to = date('Y-m-d', strtotime('+30 days'));
 
-        $logs = $logModel->getHistory($from, $to, null);
+        $logs = $logModel->getHistory($from, $to, null, $userId, $userRole);
         $rooms = $logModel->getRoomNames();
 
         require_once __DIR__ . '/riwayat/index.php';

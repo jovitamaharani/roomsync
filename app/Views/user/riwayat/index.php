@@ -17,7 +17,7 @@ $rooms = $rooms ?? [];
 $sourceBadge = [
   'schedule' => ['class' => 'bg-primary-subtle text-primary', 'label' => 'Jadwal Kuliah'],
   'booking' => ['class' => 'bg-success-subtle text-success', 'label' => 'Peminjaman'],
-  'bubar' => ['class' => 'bg-danger-subtle text-danger', 'label' => 'Bubar Kelas'],
+  'report' => ['class' => 'bg-warning-subtle text-warning', 'label' => 'Laporan Kelas'],
   'other' => ['class' => 'bg-secondary-subtle text-secondary', 'label' => 'Lainnya']
 ];
 $statusBadge = [
@@ -69,17 +69,16 @@ $statusBadge = [
             <label for="logFilterType">Jenis Aktivitas</label>
             <select id="logFilterType" class="form-select">
               <option value="">Pilih Jenis Aktivitas</option>
-              <option value="bubar">Bubar Kelas (Override)</option>
               <option value="schedule">Jadwal Kuliah</option>
               <option value="booking">Peminjaman Mahasiswa</option>
-              <option value="other">Lainnya</option>
+              <option value="report">Laporan Kelas</option>
             </select>
           </div>
 
           <div class="filter-group">
-            <label for="logFilterRoom">Ruangan</label>
+            <label for="logFilterRoom">Ruang</label>
             <select id="logFilterRoom" class="form-select">
-              <option value="">Pilih Ruangan</option>
+              <option value="">Pilih Ruang</option>
               <?php foreach ($rooms as $room): ?>
                 <option value="<?= $e($room) ?>"><?= $e($room) ?></option>
               <?php endforeach; ?>
@@ -91,16 +90,16 @@ $statusBadge = [
       <!-- Tabel Data -->
       <div class="table-card log-table-card p-3">
         <div class="table-responsive">
-          <table class="table table-hover align-middle data-table w-100" id="userOccupancyTable">
+          <table class="table table-hover align-middle data-table w-100 mb-0" id="userOccupancyTable">
             <thead>
               <tr>
-                <th>Waktu (WIB)</th>
-                <th>Ruangan</th>
-                <th>Jenis Transaksi</th>
-                <th>Aktor / Pihak Terkait</th>
-                <th>Detail Aktivitas / Penggunaan</th>
-                <th>Status Akhir</th>
-                <th class="text-start" style="width: 160px;">Aksi</th>
+                <th class="text-nowrap">Waktu (WIB)</th>
+                <th class="text-nowrap">Ruang</th>
+                <th class="text-nowrap">Jenis Transaksi</th>
+                <th class="text-nowrap">Pihak Terkait</th>
+                <th class="text-start text-nowrap">Detail</th>
+                <th class="text-nowrap">Status Akhir</th>
+                <th class="text-end text-nowrap w-auto">Aksi</th>
               </tr>
             </thead>
             <tbody id="auditLogTableBody">
@@ -108,9 +107,35 @@ $statusBadge = [
                 $source = (string) ($log['source'] ?? 'other');
                 $badge = $sourceBadge[$source] ?? $sourceBadge['other'];
                 $ongoing = $isTrue($log['is_ongoing'] ?? false);
-                $detail = ($source === 'schedule')
-                  ? implode(' • ', array_filter([$log['course'] ?? '', $log['lecturer'] ?? '']))
-                  : ($log['purpose'] ?? '-');
+
+                $course = trim((string) ($log['course'] ?? ''));
+                $lecturer = trim((string) ($log['lecturer'] ?? ''));
+                $reportNote = trim((string) ($log['purpose'] ?? ''));
+
+                if ($course !== '' && $lecturer !== '') {
+                  $classSummary = $course . ' oleh ' . $lecturer;
+                } elseif ($course !== '') {
+                  $classSummary = $course;
+                } elseif ($lecturer !== '') {
+                  $classSummary = 'Kelas oleh ' . $lecturer;
+                } else {
+                  $classSummary = '';
+                }
+
+                if ($source === 'report') {
+                  if ($classSummary !== '' && $reportNote !== '') {
+                    $detail = $classSummary . ' (' . $reportNote . ')';
+                  } elseif ($classSummary !== '') {
+                    $detail = $classSummary;
+                  } else {
+                    $detail = $reportNote !== '' ? $reportNote : '-';
+                  }
+                } elseif ($source === 'schedule') {
+                  $detail = $classSummary !== '' ? $classSummary : '-';
+                } else {
+                  $detail = $reportNote !== '' ? $reportNote : '-';
+                }
+
                 $actorSub = $log['classroom'] ?? ($log['user_role'] ?? '');
                 $finalStatus = $log['status_label'] ?? ($ongoing ? 'Berlangsung' : 'Selesai');
                 $statusInfo = $statusBadge[$finalStatus] ?? ['class' => 'bg-secondary-subtle text-secondary', 'label' => $finalStatus];
@@ -120,49 +145,50 @@ $statusBadge = [
                 $dateFormatted = $formatDate($log['usage_date'] ?? $log['start_time']);
                 ?>
                 <tr>
-                  <td data-order="<?= $rawTimestamp ?>">
+                  <td class="text-nowrap" data-order="<?= $rawTimestamp ?>">
                     <strong><?= $e($dateFormatted) ?></strong>
                     <small class="text-muted d-block"><?= $e($timeRange) ?></small>
                   </td>
-                  <td>
-                    <strong><?= $e($log['room'] ?? '-') ?></strong>
-                    <small class="text-muted d-block"><?= $e($log['building'] ?? '') ?></small>
+                  <td class="text-nowrap">
+                    <?= $e($log['room'] ?? '-') ?>
                   </td>
-                  <td>
-                    <span class="badge <?= $badge['class'] ?>"><?= $badge['label'] ?></span>
+                  <td class="text-nowrap">
+                    <span class="badge text-nowrap px-2 py-1 <?= $badge['class'] ?>"><?= $badge['label'] ?></span>
                   </td>
-                  <td>
+                  <td class="text-nowrap">
                     <strong><?= $e($log['user_name'] ?? '-') ?></strong>
                     <?php if (!empty($actorSub)): ?>
                       <small class="text-muted d-block"><?= $e($actorSub) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td><?= $e($detail !== '' ? $detail : '-') ?></td>
-                  <td>
-                    <span class="badge <?= $statusInfo['class'] ?>">
+                  <td class="text-start"><?= $e($detail) ?></td>
+                  <td class="text-nowrap">
+                    <span class="badge text-nowrap px-2 py-1 <?= $statusInfo['class'] ?>">
                       <?= $e($statusInfo['label']) ?>
                     </span>
                   </td>
-                  <td class="text-start">
+                  <td class="text-end text-nowrap w-auto">
                     <?php if ($isBookingConfirmed):
                       $rawDate = (string) ($log['usage_date'] ?? $log['start_time'] ?? '');
                       $dateIso = $rawDate ? date('Y-m-d', strtotime($rawDate)) : '';
                       $startTime = !empty($log['start_time']) ? date('H:i', strtotime((string) $log['start_time'])) : '';
                       $endTime = !empty($log['end_time']) ? date('H:i', strtotime((string) $log['end_time'])) : '';
                       ?>
-                      <div class="d-flex align-items-center gap-1">
-                        <button type="button" class="btn btn-sm btn-outline-primary py-1 px-2 btn-edit-booking"
-                          data-bs-toggle="modal" data-bs-target="#bookingModal" data-id="<?= $e($log['id']) ?>"
+                      <div class="d-inline-flex align-items-center justify-content-end gap-1 flex-nowrap">
+                        <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 text-nowrap btn-edit-booking"
+                          style="font-size: 0.75rem; line-height: 1.5;" data-bs-toggle="modal"
+                          data-bs-target="#bookingModal" data-id="<?= $e($log['id']) ?>"
                           data-room-id="<?= $e($log['room_id'] ?? '') ?>" data-room-name="<?= $e($log['room'] ?? '') ?>"
                           data-date="<?= $e($dateIso) ?>" data-start="<?= $e($startTime) ?>" data-end="<?= $e($endTime) ?>"
                           data-purpose="<?= $e($log['purpose'] ?? '') ?>">
-                          <i class="bi bi-pencil-square"></i> Edit
+                          <i class="bi bi-pencil-square" style="font-size: 0.75rem;"></i> Edit
                         </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger py-1 px-2" data-bs-toggle="modal"
+                        <button type="button" class="btn btn-sm btn-outline-danger py-0 px-2 text-nowrap"
+                          style="font-size: 0.75rem; line-height: 1.5;" data-bs-toggle="modal"
                           data-bs-target="#deleteBookingModal" data-id="<?= $e($log['id']) ?>"
                           data-room-name="<?= $e($log['room'] ?? '') ?>" data-date="<?= $e($dateIso) ?>"
                           data-time="<?= $e($startTime . ' - ' . $endTime) ?>">
-                          Batalkan
+                          <i class="bi bi-x-circle" style="font-size: 0.75rem;"></i> Batalkan
                         </button>
                       </div>
                     <?php else: ?>

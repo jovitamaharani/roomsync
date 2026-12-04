@@ -1363,3 +1363,32 @@ textarea:focus-visible {
 .password-eye-icon i {
     font-size: 19px;
 }
+
+/* STATUS PENGGUNA */
+.user-status-badge {
+    display: inline-block;
+    min-width: 65px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* STATUS AKTIF - HIJAU */
+.user-status-badge.active {
+    background-color: #c5e5dc;
+    color: #008f68;
+}
+
+/* STATUS NONAKTIF - MERAH */
+.user-status-badge.inactive {
+    background-color: #f8d7da;
+    color: #dc3545;
+}
+
+/* Kolom NIM/NIP rata kiri */
+#usersTable thead th:first-child,
+#usersTable tbody td:first-child {
+    text-align: left !important;
+}

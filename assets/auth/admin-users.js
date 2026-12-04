@@ -46,6 +46,8 @@ function setPasswordIcon(button, isVisible) {
 document.addEventListener('DOMContentLoaded', function () {
 
     // DATATABLES
+    let usersDataTable;
+
     function initTable() {
         if (typeof DataTable === 'undefined') {
             setTimeout(initTable, 50);
@@ -56,7 +58,7 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('usersTable') &&
             !DataTable.isDataTable('#usersTable')
         ) {
-            new DataTable('#usersTable', {
+            usersDataTable = new DataTable('#usersTable', {
                 pageLength: 10,
                 lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
                 order: [[0, 'asc']],
@@ -64,31 +66,8 @@ document.addEventListener('DOMContentLoaded', function () {
                     { orderable: false, targets: -1 }
                 ],
                 layout: {
-                    topStart: {
-                        buttons: [
-                            {
-                                extend: "copy",
-                                text: '<i class="bi bi-clipboard me-1"></i>Copy',
-                                exportOptions: { columns: ':not(:last-child)' }
-                            },
-                            {
-                                extend: "excel",
-                                text: '<i class="bi bi-file-earmark-excel me-1"></i>Excel',
-                                exportOptions: { columns: ':not(:last-child)' }
-                            },
-                            {
-                                extend: "pdf",
-                                text: '<i class="bi bi-file-earmark-pdf me-1"></i>PDF',
-                                exportOptions: { columns: ':not(:last-child)' }
-                            },
-                            {
-                                extend: "print",
-                                text: '<i class="bi bi-printer me-1"></i>Print',
-                                exportOptions: { columns: ':not(:last-child)' }
-                            }
-                        ]
-                    },
-                    topEnd: "search",
+                    topStart: null,
+                    topEnd: null,
                     bottomStart: "info",
                     bottomEnd: "paging"
                 },
@@ -113,6 +92,47 @@ document.addEventListener('DOMContentLoaded', function () {
 
     initTable();
 
+    // FILTER KELOLA PENGGUNA
+    const filterRole = document.getElementById('filterUserRole');
+    const filterStatus = document.getElementById('filterUserStatus');
+    const filterYear = document.getElementById('filterUserAcademicYear');
+    const filterClass = document.getElementById('filterUserClass');
+
+    DataTable.ext.search.push(function (settings, data, dataIndex) {
+
+        if (settings.nTable.id !== 'usersTable') {
+            return true;
+        }
+
+        const row = settings.aoData[dataIndex].nTr;
+
+        const role = row.dataset.role || '';
+        const status = row.dataset.status || '';
+        const year = row.dataset.year || '';
+        const kelas = row.dataset.class || '';
+
+        if (filterRole?.value && role !== filterRole.value) return false;
+        if (filterStatus?.value && status !== filterStatus.value) return false;
+        if (filterYear?.value && year !== filterYear.value) return false;
+        if (filterClass?.value && kelas !== filterClass.value) return false;
+
+        return true;
+    });
+
+    [
+        filterRole,
+        filterStatus,
+        filterYear,
+        filterClass
+    ].forEach(function (filter) {
+        if (filter) {
+            filter.addEventListener('change', function () {
+                if (usersDataTable) {
+                    usersDataTable.draw();
+                }
+            });
+        }
+    });
 
     // MENGAMBIL ELEMEN MODAL
     const modalTambahEl = document.getElementById('modalTambahUser');
