@@ -5,15 +5,17 @@ if (session_status() === PHP_SESSION_NONE) {
 date_default_timezone_set('Asia/Jakarta');
 
 require_once __DIR__ . '/../../../Config/database.php';
-require_once __DIR__ . '/../../Models/Room.php';
-require_once __DIR__ . '/../../Models/Schedule.php';
-require_once __DIR__ . '/../../Models/OccupancyLog.php';
 
-$database = new Database();
-$db = $database->getConnection();
-$roomModel = new Room($db);
-$scheduleModel = new Schedule($db);
-$logModel = new OccupancyLog($db);
+$db = (new Database())->getConnection();
+
+$roomModel = null;
+$getRoom = static function () use ($db, &$roomModel): Room {
+    if ($roomModel === null) {
+        require_once __DIR__ . '/../../Models/Room.php';
+        $roomModel = new Room($db);
+    }
+    return $roomModel;
+};
 
 $view = $_GET['view'] ?? $_GET['action'] ?? 'rooms';
 if ($view === 'index') {
@@ -24,13 +26,17 @@ $basePath = '';
 switch ($view) {
     case 'landing':
     case 'beranda':
-        $stats = $roomModel->getStats();
-        $previewRooms = $roomModel->getPreview(3);
+        $rm = $getRoom();
+        $stats = $rm->getStats();
+        $previewRooms = $rm->getPreview(3);
         require_once __DIR__ . '/dashboard/index.php';
         break;
 
     case 'schedule':
     case 'jadwal':
+        require_once __DIR__ . '/../../Models/Schedule.php';
+        $scheduleModel = new Schedule($db);
+
         $bulan = (int) date('n');
         $semester = ($bulan >= 9 || $bulan <= 2) ? 'Ganjil' : 'Genap';
 
@@ -42,9 +48,13 @@ switch ($view) {
         $filterOptions = $scheduleModel->getFilterOptions();
         require_once __DIR__ . '/schedule/index.php';
         break;
+
     case 'riwayat':
     case 'history':
         Auth::requireLogin();
+        require_once __DIR__ . '/../../Models/OccupancyLog.php';
+        $logModel = new OccupancyLog($db);
+
         $currentUser = Auth::user();
         $userId = $currentUser['id'] ?? ($_SESSION['user']['id'] ?? null);
         $userRole = $currentUser['role'] ?? ($_SESSION['user']['role'] ?? null);
@@ -95,6 +105,9 @@ switch ($view) {
     case 'rooms':
     case 'dashboard':
     default:
+        require_once __DIR__ . '/../../Models/Room.php';
+        $rm = $getRoom();
+
         $keyword = trim($_GET['keyword'] ?? '');
         $filterDate = trim($_GET['date'] ?? '');
         if ($filterDate !== '' && !Room::isValidDate($filterDate)) {
@@ -102,11 +115,11 @@ switch ($view) {
         }
 
         if ($filterDate !== '') {
-            $rooms = $roomModel->getByDate($filterDate, $keyword);
-            $stats = $roomModel->getStatsByDate($filterDate, $keyword === '' ? $rooms : null);
+            $rooms = $rm->getByDate($filterDate, $keyword);
+            $stats = $rm->getStatsByDate($filterDate, $keyword === '' ? $rooms : null);
         } else {
-            $rooms = $keyword !== '' ? $roomModel->search($keyword) : $roomModel->getAll();
-            $stats = $roomModel->getStats();
+            $rooms = $keyword !== '' ? $rm->search($keyword) : $rm->getAll();
+            $stats = $rm->getStats();
         }
 
         if (isset($_GET['format']) && $_GET['format'] === 'json') {

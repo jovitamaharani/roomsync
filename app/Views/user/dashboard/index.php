@@ -493,7 +493,8 @@ $urlPinjamAction = $user ? $urlBooking : $urlLogin;
                 <span>Buka Katalog Ruang RIMORA</span>
               </a>
               <?php if (!$user): ?>
-                <a class="btn-bottom-secondary" href="<?= htmlspecialchars($urlLogin) ?>" style="text-decoration:none;">
+                <a class="btn-bottom-secondary d-flex align-items-center" href="<?= htmlspecialchars($urlLogin) ?>"
+                  style="text-decoration:none;">
                   <span>Login Ketua Kelas (Form Bubar)</span>
                   <span class="arrow-right">&rarr;</span>
                 </a>
