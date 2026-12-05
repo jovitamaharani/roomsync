@@ -6,57 +6,6 @@ document.addEventListener('DOMContentLoaded', function () {
     // Ambil pesan dinamis dari data-attribute tabel
     const emptyMsg = tableEl.dataset.emptyMsg || 'Tidak ada jadwal perkuliahan hari ini.';
 
-    // 1. Inisialisasi DataTables
-    const table = $('#masterScheduleTable').DataTable({
-        dom: 't<"schedule-dt-footer"i>',
-        paging: true,
-        pageLength: 2,
-        autoWidth: false,
-        language: {
-            zeroRecords: 'Tidak ada jadwal yang cocok dengan filter.',
-            emptyTable: emptyMsg,
-            info: 'Menampilkan _START_–_END_ dari _TOTAL_ jadwal',
-            infoEmpty: '',
-            infoFiltered: ''
-        },
-        drawCallback: function () {
-            const info = this.api().page.info();
-            const $nav = $('#customPaginationNav');
-            $nav.empty();
-
-            if (info.pages <= 1) {
-                $('#schedulePagination').hide();
-                return;
-            }
-            $('#schedulePagination').show();
-
-            const prevDisabled = info.page === 0 ? 'disabled' : '';
-            $nav.append(`<button type="button" class="pagination-button btn-prev" ${prevDisabled}>Sebelumnya</button>`);
-
-            for (let i = 0; i < info.pages; i++) {
-                const activeClass = info.page === i ? 'active' : '';
-                $nav.append(`<button type="button" class="pagination-button btn-page ${activeClass}" data-page="${i}">${i + 1}</button>`);
-            }
-
-            const nextDisabled = info.page === info.pages - 1 ? 'disabled' : '';
-            $nav.append(`<button type="button" class="pagination-button btn-next" ${nextDisabled}>Berikutnya</button>`);
-        }
-    });
-
-    // Event klik pada tombol pagination buatan sendiri
-    $('#customPaginationNav').on('click', '.btn-page', function () {
-        const pageNum = parseInt($(this).data('page'), 10);
-        table.page(pageNum).draw('page');
-    });
-
-    $('#customPaginationNav').on('click', '.btn-prev', function () {
-        table.page('previous').draw('page');
-    });
-
-    $('#customPaginationNav').on('click', '.btn-next', function () {
-        table.page('next').draw('page');
-    });
-
     // 2. Elemen Kontrol Filter
     const el = {
         q: document.getElementById('scheduleSearch'),
@@ -66,6 +15,124 @@ document.addEventListener('DOMContentLoaded', function () {
         date: document.getElementById('scheduleDateFilter'),
         reset: document.getElementById('scheduleResetBtn')
     };
+
+    // Helper pesan kosong dinamis (akhir pekan berdasarkan tanggal terpilih vs hasil filter)
+    const getEmptyTableMessage = () => {
+        if (el.date && el.date.value) {
+            const selectedDate = new Date(el.date.value + 'T00:00:00');
+            const day = selectedDate.getDay() || 7;
+            if (day >= 6) {
+                const dayNames = { 6: 'Sabtu', 7: 'Minggu' };
+                return `Hari ini ${dayNames[day]} (akhir pekan), tidak ada perkuliahan. Jadwal hanya tersedia Senin–Jumat.`;
+            }
+        }
+        return 'Tidak ada jadwal yang cocok dengan filter.';
+    };
+
+    // Helper pesan kosong (akhir pekan / hasil filter kosong) dengan gaya sekunder seperti Riwayat
+    const applyEmptyMessageStyle = ($container) => {
+        $container.find('tbody td.dataTables_empty')
+            .text(getEmptyTableMessage())
+            .addClass('text-muted small')
+            .css({
+                paddingTop: '1.15rem',
+                paddingBottom: '1.15rem'
+            })
+            .each(function () {
+                this.style.setProperty('font-size', '0.8125rem', 'important');
+                this.style.setProperty('font-weight', '400', 'important');
+                this.style.setProperty('color', '#6c757d', 'important');
+            });
+    };
+
+    // 1. Inisialisasi DataTables
+    const table = $('#masterScheduleTable').DataTable({
+        dom: 't<"schedule-dt-footer"i>',
+        paging: true,
+        pageLength: 5,
+        autoWidth: false,
+        language: {
+            zeroRecords: 'Tidak ada jadwal yang cocok dengan filter.',
+            emptyTable: emptyMsg,
+            info: 'Menampilkan _START_–_END_ dari _TOTAL_ jadwal',
+            infoEmpty: '',
+            infoFiltered: ''
+        },
+        drawCallback: function () {
+            const api = this.api();
+            const info = api.page.info();
+            const $container = $(api.table().container());
+            const $wrap = $('#schedulePagination');
+            const $nav = $('#customPaginationNav');
+
+            $wrap.css({
+                paddingTop: '0.4rem',
+                paddingBottom: '0.5rem'
+            });
+
+            // Pesan kosong (akhir pekan / hasil filter) & penyembunyian info saat 0 data
+            const $info = $container.find('.schedule-dt-footer, .dataTables_info, #masterScheduleTable_info');
+            if (info.recordsDisplay === 0) {
+                applyEmptyMessageStyle($container);
+                $info.each(function () {
+                    this.style.setProperty('display', 'none', 'important');
+                });
+                $info.removeClass('w-100 text-center text-muted small');
+            } else {
+                $info.each(function () {
+                    this.style.setProperty('display', 'block', 'important');
+                    this.style.setProperty('width', '100%', 'important');
+                    this.style.setProperty('text-align', 'center', 'important');
+                    this.style.setProperty('font-size', '0.8125rem', 'important');
+                    this.style.setProperty('font-weight', '400', 'important');
+                    this.style.setProperty('color', '#6c757d', 'important');
+                    this.style.setProperty('line-height', '1.4', 'important');
+                    this.style.setProperty('margin-top', '0.25rem', 'important');
+                    this.style.setProperty('margin-bottom', '0.15rem', 'important');
+                });
+                $info.addClass('w-100 text-center text-muted small');
+            }
+
+            // Selalu tampilkan pagination
+            $wrap.show();
+            $nav.empty();
+
+            const totalPages = Math.max(1, info.pages);
+            const isFirstPage = info.page <= 0;
+            const isLastPage = info.page >= totalPages - 1;
+
+            $nav.append(
+                `<button type="button" class="pagination-button btn-prev" ${isFirstPage ? 'disabled' : ''}>Sebelumnya</button>`
+            );
+
+            for (let i = 0; i < totalPages; i++) {
+                const activeClass = info.page === i ? 'active' : '';
+                $nav.append(
+                    `<button type="button" class="pagination-button btn-page ${activeClass}" data-page="${i}">${i + 1}</button>`
+                );
+            }
+
+            $nav.append(
+                `<button type="button" class="pagination-button btn-next" ${isLastPage ? 'disabled' : ''}>Berikutnya</button>`
+            );
+        }
+    });
+
+    // Event klik pada tombol pagination buatan sendiri
+    $('#customPaginationNav').on('click', '.btn-page', function () {
+        const pageNum = parseInt($(this).data('page'), 10);
+        if (!isNaN(pageNum)) {
+            table.page(pageNum).draw('page');
+        }
+    });
+
+    $('#customPaginationNav').on('click', '.btn-prev', function () {
+        table.page('previous').draw('page');
+    });
+
+    $('#customPaginationNav').on('click', '.btn-next', function () {
+        table.page('next').draw('page');
+    });
 
     // Filter jadwal berdasarkan hari dari tanggal yang dipilih
     $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
@@ -81,7 +148,6 @@ document.addEventListener('DOMContentLoaded', function () {
 
         return scheduleDay === selectedDay;
     });
-
 
     const exact = (value) => {
         return value ? '^\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$' : '';

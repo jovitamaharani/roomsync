@@ -14,30 +14,6 @@ $dbError = $dbError ?? null;
 
 $isTrue = static fn($v): bool => in_array($v, [true, 't', 'true', 1, '1'], true);
 
-// --- LOGIKA PAGINATION PHP ---
-$perPage = 5;
-$currentPage = isset($_GET['page']) ? (int) $_GET['page'] : 1;
-if ($currentPage < 1)
-  $currentPage = 1;
-
-$totalRows = count($schedules);
-$totalPages = (int) ceil($totalRows / $perPage);
-if ($currentPage > $totalPages && $totalPages > 0) {
-  $currentPage = $totalPages;
-}
-
-$offset = ($currentPage - 1) * $perPage;
-
-// Potong array data sesuai halaman yang dipilih
-$pagedSchedules = array_slice($schedules, $offset, $perPage);
-
-// Helper agar link halaman tidak menghapus filter room yang sudah ada di URL
-$buildPageUrl = static function (int $page) {
-  $params = $_GET;
-  $params['page'] = $page;
-  return '?' . http_build_query($params);
-};
-
 $computeStatus = static function (array $s) use ($isTrue): string {
   if (!empty($s['exception_type']))
     return 'Ada Pengecualian';
@@ -136,7 +112,6 @@ $emptyMsg = (int) date('N') >= 6
             </svg>
             <h3>Filter dan Penyaringan Jadwal</h3>
           </div>
-        
         </div>
 
         <div class="filter-inputs-grid schedule-grid-5col">
@@ -178,10 +153,12 @@ $emptyMsg = (int) date('N') >= 6
               <option value="Ada Pengecualian">Ada Pengecualian</option>
             </select>
           </div>
+
           <div class="filter-group">
             <label for="scheduleDateFilter">Tanggal</label>
             <input type="date" id="scheduleDateFilter" class="form-control" value="<?= $e(date('Y-m-d')) ?>">
           </div>
+
           <button type="button" id="scheduleResetBtn" class="schedule-reset-btn" title="Reset filter"
             aria-label="Reset filter">
             <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
@@ -195,15 +172,16 @@ $emptyMsg = (int) date('N') >= 6
 
       <div class="table-card schedule-table-card">
         <div class="table-responsive">
-          <table id="masterScheduleTable" class="table" style="width:100%" data-empty-msg="<?= $e($emptyMsg) ?>">
+          <table id="masterScheduleTable" class="table table-hover align-middle data-table w-100 mb-0"
+            data-empty-msg="<?= $e($emptyMsg) ?>">
             <thead>
               <tr>
-                <th>Jam Kuliah</th>
-                <th>Ruang</th>
-                <th>Mata Kuliah</th>
-                <th>Dosen Pengampu</th>
-                <th>Kelas</th>
-                <th>Status</th>
+                <th class="text-nowrap">Jam Kuliah</th>
+                <th class="text-nowrap">Ruang</th>
+                <th class="text-nowrap">Mata Kuliah</th>
+                <th class="text-nowrap">Dosen Pengampu</th>
+                <th class="text-nowrap">Kelas</th>
+                <th class="text-nowrap">Status</th>
               </tr>
             </thead>
             <tbody>
@@ -213,12 +191,12 @@ $emptyMsg = (int) date('N') >= 6
                 $jam = substr((string) ($s['start_time'] ?? ''), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? ''), 0, 5);
                 ?>
                 <tr data-day="<?= (int) ($s['day_of_week'] ?? 0) ?>">
-                  <td><strong><?= $e($jam) ?></strong></td>
-                  <td><span class="room-code-badge"><?= $e($s['room'] ?? '-') ?></span></td>
-                  <td><?= $e($s['course'] ?? '-') ?></td>
-                  <td><?= $e($s['lecturer'] ?? '-') ?></td>
-                  <td><?= $e($s['classroom'] ?? '-') ?></td>
-                  <td>
+                  <td class="text-nowrap"><span class="fw-semibold text-body"><?= $e($jam) ?></span></td>
+                  <td class="text-nowrap"><span class="room-code-badge"><?= $e($s['room'] ?? '-') ?></span></td>
+                  <td class="text-body"><?= $e($s['course'] ?? '-') ?></td>
+                  <td class="text-body"><?= $e($s['lecturer'] ?? '-') ?></td>
+                  <td class="text-nowrap text-body"><?= $e($s['classroom'] ?? '-') ?></td>
+                  <td class="text-nowrap">
                     <span class="schedule-status-badge <?= $badge ?>" <?php if (!empty($s['exception_type'])): ?>
                         title="<?= $e(ucfirst((string) $s['exception_type']) . (!empty($s['exception_reason']) ? ': ' . $s['exception_reason'] : '')) ?>"
                       <?php endif; ?>><?= $e($status) ?></span>
@@ -229,14 +207,12 @@ $emptyMsg = (int) date('N') >= 6
           </table>
         </div>
 
-        <div class="schedule-pagination-wrap py-3" id="schedulePagination">
+        <div class="schedule-pagination-wrap pt-1 pb-2" id="schedulePagination">
           <nav class="room-pagination d-flex justify-content-center gap-1" id="customPaginationNav">
             <!-- Tombol dibuat otomatis oleh JS sesuai jumlah data -->
           </nav>
         </div>
       </div>
-    </div>
-
     </div>
   </section>
 </main>
