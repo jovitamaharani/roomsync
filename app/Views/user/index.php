@@ -62,7 +62,11 @@ switch ($view) {
         $from = date('Y-m-d', strtotime('-30 days'));
         $to = date('Y-m-d', strtotime('+30 days'));
 
-        $logs = $logModel->getHistory($from, $to, null, $userId, $userRole);
+        if ($userRole === 'Admin') {
+            $logs = [];
+        } else {
+            $logs = $logModel->getHistory($from, $to, null, $userId, $userRole);
+        }
         $rooms = $logModel->getRoomNames();
 
         require_once __DIR__ . '/riwayat/index.php';
