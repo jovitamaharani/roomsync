@@ -144,24 +144,24 @@ $statusBadge = [
                 $timeRange = $formatTime($log['start_time']) . ' - ' . $formatTime($log['end_time']);
                 $dateFormatted = $formatDate($log['usage_date'] ?? $log['start_time']);
                 ?>
-                <tr>
+                <tr data-source="<?= $e($source) ?>" data-room="<?= $e($log['room'] ?? '') ?>">
                   <td class="text-nowrap" data-order="<?= $rawTimestamp ?>">
-                    <strong><?= $e($dateFormatted) ?></strong>
+                    <span class="fw-semibold text-body"><?= $e($dateFormatted) ?></span>
                     <small class="text-muted d-block"><?= $e($timeRange) ?></small>
                   </td>
-                  <td class="text-nowrap">
+                  <td class="text-nowrap text-muted small">
                     <?= $e($log['room'] ?? '-') ?>
                   </td>
                   <td class="text-nowrap">
                     <span class="badge text-nowrap px-2 py-1 <?= $badge['class'] ?>"><?= $badge['label'] ?></span>
                   </td>
                   <td class="text-nowrap">
-                    <strong><?= $e($log['user_name'] ?? '-') ?></strong>
+                    <span class="fw-semibold text-body"><?= $e($log['user_name'] ?? '-') ?></span>
                     <?php if (!empty($actorSub)): ?>
                       <small class="text-muted d-block"><?= $e($actorSub) ?></small>
                     <?php endif; ?>
                   </td>
-                  <td class="text-start"><?= $e($detail) ?></td>
+                  <td class="text-start text-muted small"><?= $e($detail) ?></td>
                   <td class="text-nowrap">
                     <span class="badge text-nowrap px-2 py-1 <?= $statusInfo['class'] ?>">
                       <?= $e($statusInfo['label']) ?>
@@ -192,13 +192,18 @@ $statusBadge = [
                         </button>
                       </div>
                     <?php else: ?>
-                      <span class="text-muted">-</span>
+                      <span class="text-muted small">-</span>
                     <?php endif; ?>
                   </td>
                 </tr>
               <?php endforeach; ?>
             </tbody>
           </table>
+        </div>
+
+        <div class="schedule-pagination-wrap pt-1 pb-2" id="riwayatPagination">
+          <nav class="room-pagination d-flex justify-content-center gap-1" id="riwayatPaginationNav"
+            aria-label="Navigasi halaman riwayat"></nav>
         </div>
       </div>
     </div>

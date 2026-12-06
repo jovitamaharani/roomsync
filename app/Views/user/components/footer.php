@@ -92,8 +92,23 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
 <script src="<?= htmlspecialchars($appJsHref) ?>"></script>
 
 <!-- data tables -->
-<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script>
+  (function () {
+    if (!window.jQuery) return;
+
+    const scripts = [
+      'https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js',
+      'https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js'
+    ];
+
+    scripts.forEach(function (src) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = false; // menjaga urutan load: jquery.dataTables dulu, baru bootstrap5
+      document.body.appendChild(s);
+    });
+  })();
+</script>
 
 <?php if ($flash): ?>
   <script>
