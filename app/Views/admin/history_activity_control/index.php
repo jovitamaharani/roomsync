@@ -87,9 +87,6 @@ include __DIR__ . '/../components/sidebar.php';
                                             keluar <?= $h($hhmm($r['lecturer_leave'])) ?>
                                             (<?= $h(Report::LECTURER_STATUS[$r['lecturer_attendance']] ?? '-') ?>)
                                         </div>
-                                        <div class="small">
-                                            Mahasiswa hadir: <?= $r['student_attendance'] === null ? '-' : (int) $r['student_attendance'] ?>
-                                        </div>
                                         <?php if (trim((string) $r['description']) !== ''): ?>
                                             <details class="small mt-1">
                                                 <summary>Materi dan catatan</summary>

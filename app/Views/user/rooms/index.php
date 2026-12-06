@@ -458,7 +458,10 @@ require_once __DIR__ . '/../components/navbar.php';
           </article>
         <?php endforeach; ?>
       </div>
-      <div id="roomPagination"></div>
+      <div class="schedule-pagination-wrap pt-1 pb-2" id="roomPagination">
+        <nav class="room-pagination d-flex justify-content-center gap-1" id="roomPaginationNav"
+          aria-label="Navigasi halaman ruangan"></nav>
+      </div>
 
       <!-- Tampilan jika tidak ada hasil -->
       <div id="noResultsState" class="empty-state-box" style="display: none;">

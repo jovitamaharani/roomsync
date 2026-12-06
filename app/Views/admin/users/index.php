@@ -339,9 +339,11 @@ include __DIR__ . '/../../admin/components/sidebar.php';
 
                                     <!-- NOMOR HP -->
                                     <td>
-                                        <?= !empty($item['telepon'])
-                                            ? $h($item['telepon'])
-                                            : '-'; ?>
+                                        <?php
+                                        $telRaw = (string) ($item['telepon'] ?? '');
+                                        $telDisplay = strpos($telRaw, '62') === 0 ? '0' . substr($telRaw, 2) : $telRaw;
+                                        echo $telDisplay !== '' ? $h($telDisplay) : '-';
+                                        ?>
                                     </td>
 
                                     <!-- ROLE -->

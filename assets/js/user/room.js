@@ -590,22 +590,30 @@ document.addEventListener('DOMContentLoaded', function () {
   };
 
   const renderPagination = (totalPages) => {
-    const box = document.getElementById('roomPagination');
-    if (!box) return;
-    if (totalPages <= 1) { box.innerHTML = ''; return; }
+    const wrap = document.getElementById('roomPagination');
+    const nav = document.getElementById('roomPaginationNav');
+    if (!wrap || !nav) return;
+    if (totalPages === 0) {
+      wrap.style.display = 'none';
+      nav.innerHTML = '';
+      return;
+    }
 
-    const li = (label, page, active = false, disabled = false) =>
-      `<li class="page-item${active ? ' active' : ''}${disabled ? ' disabled' : ''}">
-         <button type="button" class="page-link" ${page ? `data-page="${page}"` : 'tabindex="-1"'}>${label}</button>
-       </li>`;
+    wrap.style.display = '';
+    const isFirstPage = state.page <= 1;
+    const isLastPage = state.page >= totalPages;
 
-    let html = '<nav aria-label="Navigasi halaman ruangan"><ul class="pagination justify-content-center mt-4">';
-    html += li('&laquo;', state.page - 1, false, state.page === 1);
+    let html = `<button type="button" class="pagination-button btn-prev" ${isFirstPage ? 'disabled' : `data-page="${state.page - 1}"`}>Sebelumnya</button>`;
     pageItems(totalPages, state.page).forEach(p => {
-      html += p === '\u2026' ? li('\u2026', null, false, true) : li(p, p, p === state.page);
+      if (p === '\u2026') {
+        html += '<button type="button" class="pagination-button btn-page" disabled>\u2026</button>';
+      } else {
+        const activeClass = p === state.page ? 'active' : '';
+        html += `<button type="button" class="pagination-button btn-page ${activeClass}" data-page="${p}">${p}</button>`;
+      }
     });
-    html += li('&raquo;', state.page + 1, false, state.page === totalPages);
-    box.innerHTML = html + '</ul></nav>';
+    html += `<button type="button" class="pagination-button btn-next" ${isLastPage ? 'disabled' : `data-page="${state.page + 1}"`}>Berikutnya</button>`;
+    nav.innerHTML = html;
   };
 
   const render = () => {

@@ -295,7 +295,7 @@ class UsersController
                 }
             }
 
-            // Jika kolom password tidak ada di Excel, pakai NIM (jika ada) atau default
+            // Jika kolom password tidak ada di Excel, pakai NIM (jika ada) atau default di dalam " $nim : 'password' "
             if ($password === '') {
                 $password = ($nim !== '') ? $nim : 'password123';
             }

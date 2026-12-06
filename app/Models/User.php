@@ -26,7 +26,7 @@ class User
     // Kolom password SENGAJA tidak diambil di query bawah
     private function baseSelect()
     {
-        return "SELECT u.id, u.name, u.email, u.nim, u.role_id, u.student_class_id, u.created_at,
+        return "SELECT u.id, u.name, u.email, u.nim, u.telepon, u.role_id, u.student_class_id, u.created_at,
                        r.name  AS role_name,
                        sc.name AS class_name,
                        ay.name AS academic_year

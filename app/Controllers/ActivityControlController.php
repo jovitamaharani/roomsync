@@ -60,7 +60,6 @@ class ActivityControlController
             'activity_type_id'    => $_POST['activity_type_id'] ?? '',
             'mode'                => $_POST['mode'] ?? '',
             'description'         => trim($_POST['description'] ?? ''),
-            'student_attendance'  => trim($_POST['student_attendance'] ?? ''),
             'lecturer_attendance' => $_POST['lecturer_attendance'] ?? '',
             'lecturer_enter'      => trim($_POST['lecturer_enter'] ?? ''),
             'lecturer_leave'      => trim($_POST['lecturer_leave'] ?? ''),
@@ -79,11 +78,6 @@ class ActivityControlController
         }
         if (!array_key_exists($d['lecturer_attendance'], Report::LECTURER_STATUS)) {
             return "Status kehadiran dosen tidak valid.";
-        }
-
-        $range = ['options' => ['min_range' => 0, 'max_range' => 500]];
-        if (filter_var($d['student_attendance'], FILTER_VALIDATE_INT, $range) === false) {
-            return "Kehadiran mahasiswa harus angka bulat antara 0 sampai 500.";
         }
 
         if (!$this->validTime($d['lecturer_enter']) || !$this->validTime($d['lecturer_leave'])) {
