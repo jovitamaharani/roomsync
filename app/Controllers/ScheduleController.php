@@ -193,24 +193,24 @@ class ScheduleController
         }
 
         if (!Auth::verifyCsrf($_POST['csrf_token'] ?? '')) {
-            $this->redirect('error', 'Token keamanan tidak valid. Coba muat ulang halaman.');
+            $this->redirect('error', 'Token keamanan tidak valid. Coba muat ulang halaman.', 'import');
         }
 
         $file = $_FILES['file'] ?? [];
         $error = $file['error'] ?? UPLOAD_ERR_NO_FILE;
         if ($error === UPLOAD_ERR_NO_FILE || empty($file['tmp_name'])) {
-            $this->redirect('error', 'Tidak ada file yang dipilih.');
+            $this->redirect('error', 'Tidak ada file yang dipilih.', 'import');
         }
         if ($error !== UPLOAD_ERR_OK) {
-            $this->redirect('error', 'Gagal mengunggah file (kode ' . $error . ').');
+            $this->redirect('error', 'Gagal mengunggah file (kode ' . $error . ').', 'import');
         }
         if ($file['size'] > 5 * 1024 * 1024) {
-            $this->redirect('error', 'Ukuran file terlalu besar (maksimal 5 MB).');
+            $this->redirect('error', 'Ukuran file terlalu besar (maksimal 5 MB).', 'import');
         }
 
         $ext = strtolower(pathinfo($file['name'] ?? '', PATHINFO_EXTENSION));
         if (!in_array($ext, ['csv', 'xlsx', 'xls'], true)) {
-            $this->redirect('error', 'Format file tidak didukung. Gunakan .csv atau .xlsx.');
+            $this->redirect('error', 'Format file tidak didukung. Gunakan .csv atau .xlsx.', 'import');
         }
 
         try {
@@ -218,11 +218,11 @@ class ScheduleController
                 ? $this->parseCsv($file['tmp_name'])
                 : $this->parseXlsx($file['tmp_name']);
         } catch (RuntimeException $e) {
-            $this->redirect('error', $e->getMessage());
+            $this->redirect('error', $e->getMessage(), 'import');
         }
 
         if (empty($rows)) {
-            $this->redirect('error', 'File tidak memiliki data (hanya header atau kosong).');
+            $this->redirect('error', 'File tidak memiliki data (hanya header atau kosong).', 'import');
         }
 
         $dayMap = [
@@ -292,29 +292,25 @@ class ScheduleController
             ];
         }
 
+        // Mode all-or-nothing: jika ada baris gagal parse, batalkan seluruh impor
+        if (!empty($parseErrors)) {
+            $msg = 'Impor dibatalkan (tidak ada jadwal yang disimpan): ' . implode(' | ', array_slice($parseErrors, 0, 3));
+            if (count($parseErrors) > 3) {
+                $msg .= ' (dan ' . (count($parseErrors) - 3) . ' baris bermasalah lainnya)';
+            }
+            $this->redirect('error', $msg, 'import');
+        }
+
         $result = $this->scheduleModel->bulkImport($validRows);
-        $allErrors = array_merge($parseErrors, $result['errors']);
+        $allErrors = $result['errors'];
         $inserted = $result['inserted'];
 
-        if ($inserted === 0 && !empty($allErrors)) {
-            $msg = 'Impor gagal: ' . implode(' | ', array_slice($allErrors, 0, 3));
-            $this->redirect('error', $msg);
+        if (!empty($allErrors)) {
+            $msg = 'Impor dibatalkan (tidak ada jadwal yang disimpan): ' . implode(' | ', array_slice($allErrors, 0, 3));
+            $this->redirect('error', $msg, 'import');
         }
 
-        $parts = [];
-        if ($inserted > 0) {
-            $parts[] = "{$inserted} jadwal berhasil ditambahkan";
-        }
-        if (!empty($allErrors)) {
-            $parts[] = count($allErrors) . " baris bermasalah";
-        }
-
-        $type = ($inserted > 0) ? 'success' : 'warning';
-        $msg = 'Impor selesai: ' . implode(', ', $parts) . '.';
-        if (!empty($allErrors)) {
-            $msg .= ' Detail: ' . implode(' | ', array_slice($allErrors, 0, 3));
-        }
-        $this->redirect($type, $msg);
+        $this->redirect('success', "Impor selesai: {$inserted} jadwal berhasil ditambahkan.");
     }
 
     /**
