@@ -83,7 +83,7 @@ switch ($view) {
 
     case 'activity':
     case 'activity_control':
-        Auth::requireRole(['Admin', 'Mahasiswa']);
+        Auth::requireRole(['Admin', 'Mahasiswa', 'Ketua Kelas']);
         require_once __DIR__ . '/activity_control/index.php';
         break;
 
@@ -102,7 +102,7 @@ switch ($view) {
 
     case 'laporan_bubar':
     case 'laporan-bubar':
-        Auth::requireRole(['Admin', 'Mahasiswa']);
+        Auth::requireRole(['Admin', 'Mahasiswa', 'Ketua Kelas']);
         require_once __DIR__ . '/laporan_bubar/index.php';
         break;
 

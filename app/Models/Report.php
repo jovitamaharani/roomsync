@@ -30,7 +30,7 @@ class Report
     public const LECTURER_STATUS = [
         'hadir' => 'Hadir Tepat Waktu',
         'hadir_asisten' => 'Hadir dengan Asisten',
-        'izin_penugasan' => 'Penugasan Mandiri (Dosen Izin)',
+        'tidak_hadir' => 'Dosen Tidak Hadir',
     ];
 
     public function __construct($db)
@@ -318,11 +318,11 @@ class Report
             $stmt = $this->conn->prepare(
                 "INSERT INTO reports
                     (schedule_id, user_id, activity_type_id, mode, description, report_date,
-                     lecturer_enter, lecturer_leave, student_leaving, student_attendance, lecturer_attendance)
+                     lecturer_enter, lecturer_leave, student_leaving, lecturer_attendance)
                  VALUES
                     (:schedule_id, :user_id, :activity_type_id, CAST(:mode AS report_mode), :description,
                      :report_date, :lecturer_enter, :lecturer_leave, :student_leaving,
-                     :student_attendance, :lecturer_attendance)"
+                     :lecturer_attendance)"
             );
             $stmt->execute([
                 ':schedule_id' => $session['schedule_id'],
@@ -334,7 +334,6 @@ class Report
                 ':lecturer_enter' => $d['lecturer_enter'],
                 ':lecturer_leave' => $d['lecturer_leave'],
                 ':student_leaving' => $studentLeaving,
-                ':student_attendance' => (int) $d['student_attendance'],
                 ':lecturer_attendance' => $d['lecturer_attendance'],
             ]);
 
@@ -429,7 +428,7 @@ class Report
                     r.mode::text AS mode,
                     r.description,
                     r.lecturer_enter, r.lecturer_leave, r.student_leaving,
-                    r.student_attendance, r.lecturer_attendance
+                    r.lecturer_attendance
              FROM reports r
              JOIN schedules s       ON s.id   = r.schedule_id
              JOIN rooms rm          ON rm.id  = s.room_id

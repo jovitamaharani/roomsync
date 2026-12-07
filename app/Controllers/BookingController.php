@@ -12,7 +12,7 @@ class BookingController
 
     public function __construct()
     {
-        Auth::requireRole(['Mahasiswa', 'Organisasi', 'Admin']);
+        Auth::requireRole(['Mahasiswa', 'Organisasi', 'Admin', 'Ketua Kelas']);
         $this->user = Auth::user();
 
         $database = new Database();

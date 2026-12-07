@@ -137,7 +137,7 @@ class AuthController
         RememberToken::setCookie($refreshedToken);
 
         $currentUser = Auth::user();
-        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi') {
+        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi' || $currentUser['role'] === 'Ketua Kelas') {
             $this->redirect("index.php?controller=user&action=landing");
         } else {
             $this->redirect("index.php?controller=home&action=index");
@@ -178,7 +178,7 @@ class AuthController
 
         $currentUser = Auth::user();
 
-        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi') {
+        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi' || $currentUser['role'] === 'Ketua Kelas') {
             $this->redirect("index.php?controller=user&action=landing");
         } else {
             $this->redirect("index.php?controller=home&action=index");

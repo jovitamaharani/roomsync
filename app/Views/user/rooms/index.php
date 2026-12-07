@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Ruang Kelas - RIMORA';
 $activePage = 'rooms';
 $basePath = $basePath ?? '../';
@@ -7,6 +7,7 @@ $basePath = $basePath ?? '../';
 $rooms = $rooms ?? [];
 $stats = $stats ?? ['total' => 0, 'kosong' => 0, 'terpakai' => 0];
 $filterDate = $filterDate ?? '';
+$keyword = $keyword ?? trim($_GET['keyword'] ?? '');
 
 // ---------- Jadwal mingguan untuk modal "Cek Jadwal" ----------
 // Diambil lewat model Room. Sengaja tidak memakai model/controller/view Jadwal.
@@ -144,10 +145,11 @@ require_once __DIR__ . '/../components/navbar.php';
             <input type="search" id="quickSearchInput"
               class="form-control border-0 shadow-none bg-transparent p-0 fs-6 text-dark"
               placeholder="Cari berdasarkan nama ruang, gedung, atau fasilitas..."
+              value="<?= $esc($keyword) ?>"
               oninput="app.handleSearchInput(this.value)" autocomplete="off">
             <button type="button"
               class="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center flex-shrink-0 ms-2 btn-search-clear"
-              id="btnClearSearch" onclick="app.clearSearch()" style="display: none; width: 28px; height: 28px;"
+              id="btnClearSearch" onclick="app.clearSearch()" style="display: <?= $keyword !== '' ? 'flex' : 'none' ?>; width: 28px; height: 28px;"
               aria-label="Hapus pencarian">&times;</button>
           </div>
         </div>
@@ -456,7 +458,10 @@ require_once __DIR__ . '/../components/navbar.php';
           </article>
         <?php endforeach; ?>
       </div>
-      <div id="roomPagination"></div>
+      <div class="schedule-pagination-wrap pt-1 pb-2" id="roomPagination">
+        <nav class="room-pagination d-flex justify-content-center gap-1" id="roomPaginationNav"
+          aria-label="Navigasi halaman ruangan"></nav>
+      </div>
 
       <!-- Tampilan jika tidak ada hasil -->
       <div id="noResultsState" class="empty-state-box" style="display: none;">

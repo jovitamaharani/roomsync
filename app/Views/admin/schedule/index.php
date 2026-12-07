@@ -12,7 +12,7 @@ if (!function_exists('e')) {
 
 $days = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat'];
 $schedules = $schedules ?? [];
-$options = $options ?? ['semesters' => [], 'courses' => [], 'lecturers' => [], 'classes' => [], 'rooms' => []];
+$options = $options ?? ['semesters' => [], 'courses' => [], 'lecturers' => [], 'classes' => [], 'rooms' => [], 'time_slots' => []];
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 
@@ -44,11 +44,29 @@ function scheduleSelects($options, $days, $prefix)
     <div class="row">
         <div class="col-md-6 mb-3">
             <label for="<?= $prefix ?>Mulai" class="form-label">Jam Mulai</label>
-            <input type="time" class="form-control" id="<?= $prefix ?>Mulai" name="start_time" required>
+            <select class="form-select" id="<?= $prefix ?>Mulai" name="start_time" required>
+                <option value="" selected disabled>Pilih Jam Mulai</option>
+                <?php foreach ($options['time_slots'] ?? [] as $slot):
+                    $val = substr((string) $slot['start_time'], 0, 5);
+                ?>
+                    <option value="<?= e($val) ?>">
+                        Jam ke-<?= e($slot['slot_no']) ?> (<?= e($val) ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
         <div class="col-md-6 mb-3">
             <label for="<?= $prefix ?>Selesai" class="form-label">Jam Selesai</label>
-            <input type="time" class="form-control" id="<?= $prefix ?>Selesai" name="end_time" required>
+            <select class="form-select" id="<?= $prefix ?>Selesai" name="end_time" required>
+                <option value="" selected disabled>Pilih Jam Selesai</option>
+                <?php foreach ($options['time_slots'] ?? [] as $slot):
+                    $val = substr((string) $slot['end_time'], 0, 5);
+                ?>
+                    <option value="<?= e($val) ?>">
+                        Jam ke-<?= e($slot['slot_no']) ?> (<?= e($val) ?>)
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
     </div>
     <div class="mb-3">
@@ -223,7 +241,7 @@ include __DIR__ . '/../components/sidebar.php';
 
     </section>
 
-    <!-- MODAL ADD -->
+    <!-- MODALTAMBAH -->
     <div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
