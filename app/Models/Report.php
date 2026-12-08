@@ -31,6 +31,7 @@ class Report
         'hadir' => 'Hadir Tepat Waktu',
         'hadir_asisten' => 'Hadir dengan Asisten',
         'tidak_hadir' => 'Dosen Tidak Hadir',
+        'terlambat' => 'Terlambat'
     ];
 
     public function __construct($db)

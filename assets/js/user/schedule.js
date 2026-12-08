@@ -152,11 +152,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const exact = (value) => {
         return value ? '^\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$' : '';
     };
+    const exactToken = (value) => {
+        return value ? '(?:^|\\/)\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(?:$|\\/)' : '';
+    };
 
     const applyFilters = () => {
         if (el.q) table.search(el.q.value);
         if (el.room) table.column(1).search(exact(el.room.value), true, false);
-        if (el.kelas) table.column(4).search(exact(el.kelas.value), true, false);
+        if (el.kelas) table.column(4).search(exactToken(el.kelas.value), true, false);
         if (el.status) table.column(5).search(exact(el.status.value), true, false);
         table.draw();
     };
