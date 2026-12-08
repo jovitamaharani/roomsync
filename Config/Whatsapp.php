@@ -10,7 +10,7 @@ class WhatsApp
         $this->token = $_ENV['FONNTE_TOKEN'] ?? getenv('FONNTE_TOKEN') ?: '';
     }
 
-    public function send($targets, $message, $delay = '2-5')
+    public function send($targets, $message, $delay = '8-15')
     {
         if ($this->token === '') {
             return [
@@ -21,7 +21,9 @@ class WhatsApp
         }
 
         $targetList = is_array($targets) ? $targets : explode(',', (string) $targets);
-        $cleanTargets = array_filter(array_map([$this, 'normalizePhone'], $targetList));
+        $cleanTargets = array_values(array_unique(array_filter(
+            array_map([$this, 'normalizePhone'], $targetList)
+        )));
 
         if (empty($cleanTargets)) {
             return [
@@ -31,10 +33,11 @@ class WhatsApp
             ];
         }
 
+        // Batasi pengiriman agar hanya ke maksimal 1 nomor saat mode uji coba jika dibutuhkan
         $payload = [
             'target' => implode(',', $cleanTargets),
             'message' => $message,
-            'delay' => $delay,
+            'delay' => (string) $delay,
             'countryCode' => '62',
         ];
 
@@ -42,7 +45,7 @@ class WhatsApp
         curl_setopt_array($curl, [
             CURLOPT_URL => $this->endpoint,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 15,
+            CURLOPT_TIMEOUT => 20,
             CURLOPT_CUSTOMREQUEST => 'POST',
             CURLOPT_POSTFIELDS => $payload,
             CURLOPT_HTTPHEADER => [
@@ -73,7 +76,7 @@ class WhatsApp
         ];
     }
 
-    public function sendToTestGroup($message, $delay = '2-5')
+    public function sendToTestGroup($message, $delay = '8-15')
     {
         $rawTargets = $_ENV['WA_TEST_TARGETS'] ?? getenv('WA_TEST_TARGETS') ?: '';
         return $this->send($rawTargets, $message, $delay);
@@ -81,21 +84,56 @@ class WhatsApp
 
     public function buildOrganizationBookingMessage($bookingInfo)
     {
-        $orgName = $bookingInfo['organization_name'] ?? 'Organisasi';
-        $roomName = $bookingInfo['room_name'] ?? '-';
-        $date = $bookingInfo['date'] ?? '-';
-        $startTime = $bookingInfo['start_time'] ?? '-';
-        $endTime = $bookingInfo['end_time'] ?? '-';
-        $purpose = $bookingInfo['purpose'] ?? '-';
+        $orgName = trim((string) ($bookingInfo['organization_name'] ?? 'Organisasi'));
+        $roomName = trim((string) ($bookingInfo['room_name'] ?? '-'));
+        $date = trim((string) ($bookingInfo['date'] ?? '-'));
+        $startTime = trim((string) ($bookingInfo['start_time'] ?? '-'));
+        $endTime = trim((string) ($bookingInfo['end_time'] ?? '-'));
+        $purpose = trim((string) ($bookingInfo['purpose'] ?? '-'));
 
-        return "*[RIMORA JTI - Notifikasi Peminjaman Ruang]*\n\n"
-            . "Terdapat peminjaman ruang baru oleh organisasi:\n"
-            . "• *Organisasi:* {$orgName}\n"
-            . "• *Ruang:* {$roomName}\n"
-            . "• *Tanggal:* {$date}\n"
-            . "• *Waktu:* {$startTime} - {$endTime} WIB\n"
-            . "• *Keperluan:* {$purpose}\n\n"
-            . "_Pesan otomatis dari sistem RIMORA JTI._";
+        $openings = [
+            "Halo, ada pengajuan peminjaman ruang baru dari *{$orgName}*.",
+            "Permisi, menginformasikan pengajuan penggunaan ruang oleh *{$orgName}*.",
+            "Halo, terdapat permohonan peminjaman ruangan dari *{$orgName}*.",
+            "Info peminjaman ruang baru di RIMORA dari *{$orgName}*.",
+        ];
+
+        $closings = [
+            "Mohon dicek di sistem RIMORA ya, terima kasih.",
+            "Silakan ditinjau melalui dashboard RIMORA. Terima kasih.",
+            "Detail pengajuan sudah tercatat di RIMORA. Terima kasih.",
+            "Terima kasih, silakan cek menu peminjaman di RIMORA untuk tindak lanjut.",
+        ];
+
+        $opening = $openings[array_rand($openings)];
+        $closing = $closings[array_rand($closings)];
+
+        // Variasikan sedikit susunan label agar tidak 100% identik antar pengiriman
+        $templates = [
+            "{$opening}\n\n"
+            . "Ruang: *{$roomName}*\n"
+            . "Tanggal: {$date}\n"
+            . "Jam: {$startTime} - {$endTime} WIB\n"
+            . "Keperluan: {$purpose}\n\n"
+            . "{$closing}",
+
+            "{$opening}\n\n"
+            . "• *Ruangan:* {$roomName}\n"
+            . "• *Hari/Tanggal:* {$date}\n"
+            . "• *Waktu:* {$startTime} s.d. {$endTime} WIB\n"
+            . "• *Agenda:* {$purpose}\n\n"
+            . "{$closing}",
+
+            "{$opening}\n\n"
+            . "Berikut rinciannya:\n"
+            . "- Ruang: {$roomName}\n"
+            . "- Tanggal: {$date}\n"
+            . "- Pukul: {$startTime} - {$endTime} WIB\n"
+            . "- Keperluan: {$purpose}\n\n"
+            . "{$closing}",
+        ];
+
+        return $templates[array_rand($templates)];
     }
 
     private function normalizePhone($phone)
@@ -104,6 +142,11 @@ class WhatsApp
         if ($digits === '' || strlen($digits) < 9) {
             return '';
         }
+
+        if (strpos($digits, '0') === 0) {
+            $digits = '62' . substr($digits, 1);
+        }
+
         return $digits;
     }
 }
