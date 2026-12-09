@@ -145,4 +145,38 @@ include __DIR__ . '/../components/sidebar.php';
     </section>
 
     <!-- FOOTER & SCRIPTS -->
+     <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            function initTable() {
+                if (typeof DataTable === 'undefined') {
+                    setTimeout(initTable, 50);
+                    return;
+                }
+                if (document.getElementById('todayTable') && !DataTable.isDataTable('#todayTable')) {
+                    new DataTable('#todayTable', {
+                        pageLength: 10,
+                        lengthMenu: [[10, 25, 50, -1], [10, 25, 50, "All"]],
+                        order: [[0, 'asc']], 
+                        layout: {
+                            topStart: "pageLength",
+                            topEnd: "search",
+                            bottomStart: "info",
+                            bottomEnd: "paging"
+                        },
+                        language: {
+                            search: "Search:",
+                            searchPlaceholder: "Search records...",
+                            lengthMenu: "Show _MENU_ entries",
+                            info: "Showing _START_ to _END_ of _TOTAL_ entries",
+                            infoEmpty: "Showing 0 to 0 of 0 entries",
+                            zeroRecords: "No matching records found",
+                            emptyTable: "Tidak ada jadwal hari ini",
+                            paginate: { first: "«", last: "»", next: "›", previous: "‹" }
+                        }
+                    });
+                }
+            }
+            initTable();
+        });
+     </script>
     <?php include __DIR__ . '/../components/footer.php'; ?>

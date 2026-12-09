@@ -178,7 +178,7 @@ class AuthController
 
         $currentUser = Auth::user();
 
-        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi' || $currentUser['role'] === 'Ketua Kelas') {
+        if (isset($currentUser['role']) && $currentUser['role'] === 'Mahasiswa' || $currentUser['role'] === 'Organisasi' || $currentUser['role'] === 'Ketua Kelas' || $currentUser['role'] === 'Admin') {
             $this->redirect("index.php?controller=user&action=landing");
         } else {
             $this->redirect("index.php?controller=home&action=index");

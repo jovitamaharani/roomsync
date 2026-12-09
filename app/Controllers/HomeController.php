@@ -13,7 +13,7 @@ class HomeController
 
     public function __construct()
     {
-        Auth::requireRole(['Admin', 'Mahasiswa', 'Organisasi']);
+        Auth::requireRole(['Admin', 'Mahasiswa', 'Organisasi', 'Ketua Kelas']);
         $database = new Database();
         $db = $database->getConnection();
     }

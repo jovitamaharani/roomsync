@@ -27,7 +27,14 @@ class Room
                 ELSE 'Ganjil' END
           AND NOT EXISTS (
     SELECT 1 FROM occupancy_logs ol
-    WHERE ol.schedule_id = t.id
+    WHERE (
+        ol.schedule_id = t.id
+        OR (
+            ol.room_id = t.room_id
+            AND ol.schedule_id IS NOT NULL
+            AND ol.start_time = ({$today} + t.start_time)
+        )
+    )
       AND ol.start_time >= {$today}
       AND ol.start_time <  {$today} + 1
       AND ol.end_time IS NOT NULL
@@ -86,6 +93,13 @@ class Room
             SELECT b.end_time FROM bookings b
             WHERE b.room_id = r.id AND b.date = {$today}
               AND b.status::text = 'confirmed' AND b.end_time <= {$time}
+            UNION ALL
+            SELECT ol.end_time::time AS end_time FROM occupancy_logs ol
+            WHERE ol.room_id = r.id
+              AND ol.start_time >= {$today}
+              AND ol.start_time <  {$today} + 1
+              AND ol.end_time IS NOT NULL
+              AND ol.end_time <= {$now}
         ) x
     ) prv ON TRUE
     LEFT JOIN LATERAL (

@@ -110,7 +110,7 @@ class Report
         $sessions = $this->buildSessions($user);
         if ($onlyNeedingReport) {
             $sessions = array_values(array_filter($sessions, function ($s) {
-                return !$s['reported'];
+                return !$s['reported'] || ($s['in_progress'] && empty($s['dismissed']));
             }));
         }
         return $sessions;
@@ -189,6 +189,28 @@ class Report
             $reported[$r['schedule_id'] . '|' . $r['report_date']] = true;
         }
 
+        // Sesi yang sudah dikonfirmasi bubar (end_time <= sekarang WIB), termasuk sesi kelas gabungan
+        $roomIds = array_values(array_unique(array_column($schedules, 'room_id')));
+        $roomIn = implode(',', array_fill(0, count($roomIds), '?'));
+        $stmt = $this->conn->prepare(
+            "SELECT room_id, start_time::text AS start_time
+             FROM occupancy_logs
+             WHERE room_id IN ($roomIn)
+               AND schedule_id IS NOT NULL
+               AND start_time >= ?
+               AND start_time <  ?
+               AND end_time IS NOT NULL
+               AND end_time <= ?"
+        );
+        $nextTo = (new DateTime($to))->modify('+1 day')->format('Y-m-d');
+        $stmt->execute(array_merge($roomIds, [$from . ' 00:00:00', $nextTo . ' 00:00:00', $now->format('Y-m-d H:i:s')]));
+        $dismissed = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $logDate = substr($r['start_time'], 0, 10);
+            $logStart = substr($r['start_time'], 11, 5);
+            $dismissed[$r['room_id'] . '|' . $logDate . '|' . $logStart] = true;
+        }
+
         $nowTime = $now->format('H:i:s');
         $sessions = [];
         $period = new DatePeriod(new DateTime($from), new DateInterval('P1D'), (new DateTime($to))->modify('+1 day'));
@@ -232,6 +254,7 @@ class Report
                     'in_progress' => $inProgress,
                     'ended' => $ended,
                     'reported' => isset($reported[$s['id'] . '|' . $date]),
+                    'dismissed' => isset($dismissed[$s['room_id'] . '|' . $date . '|' . substr($s['start_time'], 0, 5)]),
                 ];
             }
         }
@@ -247,14 +270,17 @@ class Report
     // Log okupansi per sesi
     // ------------------------------------------------------------------
 
-    // Cari log sesi ini (dikunci untuk update di dalam transaksi)
+    // Cari log sesi ini atau pasangan kelas gabungannya (dikunci untuk update di dalam transaksi)
     private function findLog(array $session): ?array
     {
         $next = (new DateTime($session['date']))->modify('+1 day')->format('Y-m-d');
         $stmt = $this->conn->prepare(
             "SELECT id, end_time::text AS end_time
              FROM occupancy_logs
-             WHERE schedule_id = :sid
+             WHERE (
+                 schedule_id = :sid
+                 OR (room_id = :rid AND schedule_id IS NOT NULL AND start_time = :start_exact)
+             )
                AND start_time >= :d_start
                AND start_time <  :d_next
              ORDER BY start_time DESC
@@ -263,11 +289,36 @@ class Report
         );
         $stmt->execute([
             ':sid' => $session['schedule_id'],
+            ':rid' => $session['room_id'],
+            ':start_exact' => $session['date'] . ' ' . $session['start_full'],
             ':d_start' => $session['date'] . ' 00:00:00',
             ':d_next' => $next . ' 00:00:00',
         ]);
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         return $row ?: null;
+    }
+
+    // Cari jadwal pasangan kelas gabungan (matkul, dosen, ruang, hari, jam, semester, dan tahun ajaran sama)
+    private function findJointScheduleIds(string $scheduleId): array
+    {
+        $stmt = $this->conn->prepare(
+            "SELECT s2.id
+             FROM schedules s1
+             JOIN student_class sc1 ON sc1.id = s1.student_class_id
+             JOIN schedules s2 ON s2.id <> s1.id
+                              AND s2.semester = s1.semester
+                              AND s2.day_of_week = s1.day_of_week
+                              AND s2.start_time = s1.start_time
+                              AND s2.end_time = s1.end_time
+                              AND s2.course_id = s1.course_id
+                              AND s2.lecturer_id = s1.lecturer_id
+                              AND s2.room_id = s1.room_id
+             JOIN student_class sc2 ON sc2.id = s2.student_class_id
+                                    AND sc2.academic_year_id = sc1.academic_year_id
+             WHERE s1.id = :id"
+        );
+        $stmt->execute([':id' => $scheduleId]);
+        return $stmt->fetchAll(PDO::FETCH_COLUMN);
     }
 
     private function insertLog(array $session, string $userId, string $endTs): void
@@ -338,6 +389,29 @@ class Report
                 ':lecturer_attendance' => $d['lecturer_attendance'],
             ]);
 
+            // Sinkronisasi otomatis untuk kelas pasangan pada jadwal gabungan
+            $checkJointStmt = $this->conn->prepare(
+                "SELECT 1 FROM reports WHERE schedule_id = :sid AND report_date = :d"
+            );
+            foreach ($this->findJointScheduleIds($session['schedule_id']) as $jointId) {
+                $checkJointStmt->execute([':sid' => $jointId, ':d' => $session['date']]);
+                if ($checkJointStmt->fetchColumn()) {
+                    continue;
+                }
+                $stmt->execute([
+                    ':schedule_id' => $jointId,
+                    ':user_id' => $user['id'],
+                    ':activity_type_id' => $d['activity_type_id'],
+                    ':mode' => $d['mode'],
+                    ':description' => $d['description'],
+                    ':report_date' => $session['date'],
+                    ':lecturer_enter' => $d['lecturer_enter'],
+                    ':lecturer_leave' => $d['lecturer_leave'],
+                    ':student_leaving' => $studentLeaving,
+                    ':lecturer_attendance' => $d['lecturer_attendance'],
+                ]);
+            }
+
             // Sesi yang sudah berakhir tanpa log (tidak ada yang menekan Bubar): catat log penggunaan
             // sesuai jam jadwal agar riwayat penggunaan ruangan lengkap.
             if ($session['ended'] && $log === null) {
@@ -387,15 +461,13 @@ class Report
                 $this->insertLog($session, $user['id'], $nowTs);
             }
 
-            // Jika laporan sudah ada, perbarui jam siswa bubar
+            // Jika laporan sudah ada (termasuk kelas pasangan gabungan), perbarui jam siswa bubar
+            $allIds = array_merge([$session['schedule_id']], $this->findJointScheduleIds($session['schedule_id']));
+            $inIds = implode(',', array_fill(0, count($allIds), '?'));
             $stmt = $this->conn->prepare(
-                "UPDATE reports SET student_leaving = :t WHERE schedule_id = :sid AND report_date = :d"
+                "UPDATE reports SET student_leaving = ? WHERE schedule_id IN ($inIds) AND report_date = ?"
             );
-            $stmt->execute([
-                ':t' => $now->format('H:i:s'),
-                ':sid' => $session['schedule_id'],
-                ':d' => $session['date'],
-            ]);
+            $stmt->execute(array_merge([$now->format('H:i:s')], $allIds, [$session['date']]));
 
             $this->conn->commit();
             return $now->format('H:i');

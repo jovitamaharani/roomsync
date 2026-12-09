@@ -430,6 +430,12 @@ require_once __DIR__ . '/../components/navbar.php';
                 <?php elseif ($status === 'kosong'): ?>
                   <?php
                   [$from, $until] = $freeRange($roomSchedules[$r['id']] ?? []);
+                  if (!empty($r['free_from'])){
+                    $fromDB = substr((string)$r['free_from'], 0, 5);
+                    if($fromDB>$from){
+                      $from = $fromDB;
+                    }
+                  }
                   ?>
                   <div class="occupancy-title">
                     <span class="card-status-dot green"></span>

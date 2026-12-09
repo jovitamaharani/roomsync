@@ -114,7 +114,7 @@ class ActivityControlController
 
         try {
             $this->reportModel->saveReport($session, $user, $data);
-            $this->back('success', 'Laporan berhasil disimpan.');
+            $this->back('success', 'Laporan berhasil disimpan.', $_POST);
         } catch (DomainException $e) {
             $this->back('error', $e->getMessage(), $_POST);
         } catch (PDOException $e) {

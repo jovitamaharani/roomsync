@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 $pageTitle = 'Activity Control - RIMORA';
 $activePage = 'activity';
 $basePath = $basePath ?? '../';
@@ -156,7 +156,9 @@ require_once __DIR__ . '/../components/navbar.php';
                   <option value="<?= $esc($s['key']) ?>" data-room-id="<?= $esc($s['room_id']) ?>"
                     data-room="<?= $esc($s['room']) ?>" data-class="<?= $esc($s['class']) ?>"
                     data-start="<?= $esc($s['start']) ?>" data-end="<?= $esc($s['end']) ?>"
-                    data-in-progress="<?= $s['in_progress'] ? '1' : '0' ?>" <?= $selectedKey === $s['key'] ? 'selected' : '' ?>>
+                    data-in-progress="<?= $s['in_progress'] ? '1' : '0' ?>"
+                    data-reported="<?= !empty($s['reported']) ? '1' : '0' ?>"
+                    data-dismissed="<?= !empty($s['dismissed']) ? '1' : '0' ?>" <?= $selectedKey === $s['key'] ? 'selected' : '' ?>>
                     <?= $esc($label) ?>
                   </option>
                 <?php endforeach; ?>
@@ -184,7 +186,7 @@ require_once __DIR__ . '/../components/navbar.php';
                 <div class="select-wrapper">
                   <select id="reportJenisAktivitas" name="activity_type_id" class="form-select" required>
                     <?php foreach ($activityTypes as $t): ?>
-                      <option value="<?= $esc($t['id']) ?>">
+                      <option value="<?= $esc($t['id']) ?>" <?= ($old['activity_type_id'] ?? '') === (string) $t['id'] ? 'selected' : '' ?>>
                         <?= $esc($t['name']) ?>
                       </option>
                     <?php endforeach; ?>
@@ -301,17 +303,22 @@ require_once __DIR__ . '/../components/navbar.php';
     const enterInput = document.getElementById('reportJamMasuk');
     const leaveInput = document.getElementById('reportJamKeluar');
     const bubarBtn = document.getElementById('btnMahasiswaBubar');
+    const simpanBtn = document.getElementById('btnSimpanJurnal');
     const title = document.getElementById('reportModalRoomTitle');
 
     function apply(fromUserChange) {
       const opt = sessionSel.options[sessionSel.selectedIndex];
       const hasSession = !!(opt && opt.dataset.roomId);
 
-      // Tombol Bubar hanya aktif untuk sesi yang sedang berlangsung
-      bubarBtn.disabled = !(hasSession && opt.dataset.inProgress === '1');
+      // Tombol Bubar hanya aktif untuk sesi yang sedang berlangsung dan belum dibubarkan
+      bubarBtn.disabled = !(hasSession && opt.dataset.inProgress === '1' && opt.dataset.dismissed !== '1');
       bubarBtn.title = bubarBtn.disabled
-        ? 'Tombol aktif hanya saat sesi sedang berlangsung'
+        ? 'Tombol aktif hanya saat sesi sedang berlangsung dan belum dikonfirmasi selesai'
         : 'Akhiri pemakaian ruangan sekarang';
+
+      if (simpanBtn) {
+        simpanBtn.disabled = !hasSession || opt.dataset.reported === '1';
+      }
 
       if (!hasSession) {
         title.textContent = 'Activity Control';
@@ -334,6 +341,16 @@ require_once __DIR__ . '/../components/navbar.php';
       if (!confirm('Konfirmasi mahasiswa sudah meninggalkan ruangan?\nStatus ruangan akan langsung menjadi Kosong.')) {
         e.preventDefault();
       }
+    });
+
+    const form = document.getElementById('activityReportForm');
+    let isSubmitting = false;
+    form.addEventListener('submit', function (e) {
+      if (isSubmitting) {
+        e.preventDefault();
+        return;
+      }
+      isSubmitting = true;
     });
 
     apply(false);
