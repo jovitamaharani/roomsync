@@ -133,20 +133,41 @@ class ActivityControlController
 
     // POST: konfirmasi mahasiswa bubar (ruangan langsung kosong)
     public function dismiss()
-    {
-        $this->requirePost();
-        $user = Auth::user();
+ {
+        $ajax = $this->wantsJson();
 
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Auth::verifyCsrf($_POST['csrf_token'] ?? '')) {
+            $msg = 'Permintaan tidak valid. Muat ulang halaman lalu coba lagi.';
+            $ajax ? $this->json(false, $msg, 400) : $this->back('error', $msg);
+        }
+
+        $user = Auth::user();
         $session = $this->reportModel->findSession($user, $_POST['session'] ?? '');
         if (!$session) {
-            $this->back('error', 'Sesi tidak ditemukan atau Anda tidak berhak mengonfirmasinya.');
+            $msg = 'Sesi tidak ditemukan atau Anda tidak berhak mengonfirmasinya.';
+            $ajax ? $this->json(false, $msg, 403) : $this->back('error', $msg);
         }
 
         try {
             $time = $this->reportModel->dismiss($session, $user);
-            $this->back('success', "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong. Jangan lupa mengisi jurnal laporan.", $_POST);
+            $msg  = "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong.";
+            $ajax ? $this->json(true, $msg)
+                  : $this->back('success', $msg . ' Jangan lupa mengisi jurnal laporan.');
         } catch (DomainException $e) {
-            $this->back('error', $e->getMessage(), $_POST);
+            $ajax ? $this->json(false, $e->getMessage(), 409) : $this->back('error', $e->getMessage());
         }
+    }
+
+        private function wantsJson()
+    {
+        return strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
+    }
+
+    private function json($ok, $message, $status = 200)
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(['ok' => $ok, 'message' => $message]);
+        exit;
     }
 }

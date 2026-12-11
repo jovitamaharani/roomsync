@@ -568,7 +568,7 @@ require_once __DIR__ . '/../components/navbar.php';
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
         <!-- Aksinya diisi oleh anggota lain (modal peminjaman). Hanya tampil kalau ruangan kosong. -->
         <button type="button" class="btn btn-sm btn-primary" data-action="borrow-room" data-field="borrow">
-          Peminjaman Ruang Sekarang
+          Pinjam Ruang Sekarang
         </button>
       </div>
 

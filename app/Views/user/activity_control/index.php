@@ -249,8 +249,7 @@ require_once __DIR__ . '/../components/navbar.php';
               </div>
 
               <div class="bubar-button-wrapper">
-                <button type="submit" class="btn-mahasiswa-bubar" id="btnMahasiswaBubar"
-                  formaction="index.php?controller=activity_control&action=dismiss" formnovalidate>
+                <button type="submit" class="btn-mahasiswa-bubar" id="btnMahasiswaBubar" form="bubarForm">
                   <div class="btn-bubar-inner">
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
                       stroke-linecap="round" stroke-linejoin="round">
@@ -290,6 +289,10 @@ require_once __DIR__ . '/../components/navbar.php';
             </button>
           </div>
         </form>
+        <form id="bubarForm" method="POST" action="index.php?controller=activity_control&action=dismiss">
+          <input type="hidden" name="csrf_token" value="<?= $esc(Auth::csrfToken()) ?>">
+          <input type="hidden" name="session" id="bubarSession" value="">
+        </form>        
       </div>
     </div>
   </section>
@@ -308,6 +311,7 @@ require_once __DIR__ . '/../components/navbar.php';
 
     function apply(fromUserChange) {
       const opt = sessionSel.options[sessionSel.selectedIndex];
+      document.getElementById('bubarSession').value = opt ? opt.value : '';
       const hasSession = !!(opt && opt.dataset.roomId);
 
       // Tombol Bubar hanya aktif untuk sesi yang sedang berlangsung dan belum dibubarkan
@@ -351,6 +355,30 @@ require_once __DIR__ . '/../components/navbar.php';
         return;
       }
       isSubmitting = true;
+    });
+        const bubarForm = document.getElementById('bubarForm');
+    bubarForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (bubarBtn.disabled) return;
+      bubarBtn.disabled = true;   // cegah klik ganda
+
+      fetch(bubarForm.action, {
+        method: 'POST',
+        body: new FormData(bubarForm),
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        credentials: 'same-origin'
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (res) {
+          const opt = sessionSel.options[sessionSel.selectedIndex];
+          if (res.ok && opt) opt.dataset.dismissed = '1';
+          app.showToast(res.message, res.ok ? 'success' : 'error');
+          apply(false);   // hitung ulang status tombol
+        })
+        .catch(function () {
+          app.showToast('Gagal menghubungi server. Muat ulang halaman lalu coba lagi.', 'error');
+          apply(false);
+        });
     });
 
     apply(false);
