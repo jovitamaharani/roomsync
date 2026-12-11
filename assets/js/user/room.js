@@ -64,13 +64,49 @@ document.addEventListener('DOMContentLoaded', function () {
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  const dotTime = function (t) { return t ? String(t).slice(0, 5).replace(':', '.') : ''; };
+  const formatRealTimeFreeText = function (freeFrom, freeUntil, nextEventType) {
+    const nowTime = nowWib().time;
+    const fromRaw = freeFrom ? String(freeFrom).slice(0, 5) : '';
+    const untilRaw = freeUntil ? String(freeUntil).slice(0, 5) : '';
+    const suffix = (untilRaw && nextEventType === 'booking') ? ' · Akan dipinjam' : '';
+    if (nowTime >= '18:00') {
+      return 'Jam operasional hari ini selesai (07.00 - 18.00 WIB)';
+    }
+    if (nowTime < '07:00') {
+      if (untilRaw && untilRaw <= '07:00') {
+        return nextEventType === 'booking'
+          ? 'Di luar jam operasional · Akan dipinjam mulai 07.00 WIB'
+          : 'Di luar jam operasional · Terjadwal mulai 07.00 WIB';
+      }
+      return 'Tersedia mulai 07.00 - ' + dotTime(untilRaw || '18:00') + ' WIB' + suffix;
+    }
+    const from = (fromRaw && fromRaw > '07:00') ? fromRaw : '07:00';
+    const until = untilRaw || '18:00';
+    if (from >= until) {
+      return 'Tidak ada sisa sesi kosong hari ini';
+    }
+    return dotTime(from) + ' - ' + dotTime(until) + ' WIB' + suffix;
+  };
+  const formatFreeRangesText = function (ranges) {
+    if (!Array.isArray(ranges) || ranges.length === 0) return '';
+    const parts = ranges.slice(0, 2).map(function (rg) {
+      return dotTime(rg.start) + ' - ' + dotTime(rg.end);
+    });
+    let text = 'Tersedia: ' + parts.join(', ') + ' WIB';
+    if (ranges.length > 2) text += ' (+' + (ranges.length - 2) + ' celah)';
+    return text;
+  };
+  const roomsGridEl = document.getElementById('roomCardsGrid');
+  const sharedIsLoggedIn = roomsGridEl ? roomsGridEl.dataset.loggedIn === '1' : false;
+  const sharedLoginUrl = (roomsGridEl && roomsGridEl.dataset.loginUrl) || 'index.php?controller=auth&action=login';
 
-  // ---------- Modal detail ruang ----------
   // ---------- Modal detail ruang ----------
   if (detailEl) {
     const field = function (name) { return detailEl.querySelector('[data-field="' + name + '"]'); };
-    const OPEN_TIME = '07:00', CLOSE_TIME = '17:30';   // jam operasional, dipakai bila rentang kosong tidak berujung
     const detailDateInput = document.getElementById('detailFilterTanggal');
+    const isLoggedIn = sharedIsLoggedIn;
+    const loginUrl = sharedLoginUrl;
     let detailRoomCard = null;
     let detailRoomId = null;
     let detailFetchSequence = 0;
@@ -97,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       sessions.forEach(function (session) {
         const state = isToday
-          ? (now.time >= session.end ? 'done' : (now.time >= session.start ? 'live' : 'next'))
+          ? ((session.is_done || now.time >= session.end) ? 'done' : (now.time >= session.start ? 'live' : 'next'))
           : (session.type === 'booking' ? 'booked' : 'scheduled');
         const row = el('div', 'timeline-item' + (state === 'live' ? ' active-now' : '') + (state === 'done' ? ' opacity-75' : ''));
         row.appendChild(el('span', 'timeline-time', session.start + ' - ' + session.end));
@@ -151,6 +187,41 @@ document.addEventListener('DOMContentLoaded', function () {
       });
     }
 
+    const borrowBtn = field('borrow');
+    if (borrowBtn) {
+      borrowBtn.addEventListener('click', function () {
+        if (!isLoggedIn) {
+          window.location.href = loginUrl;
+          return;
+        }
+        const card = detailRoomCard || activeCard;
+        const roomId = card && card.dataset ? (card.dataset.roomId || '') : '';
+        let roomName = '';
+        if (card && card.dataset && card.dataset.room) {
+          try {
+            const parsed = JSON.parse(card.dataset.room);
+            if (parsed.name) roomName = parsed.name;
+          } catch (e) { /* ignore */ }
+        }
+        const openTargetBooking = function () {
+          if (window.app && typeof window.app.openBookingModalForRoom === 'function') {
+            window.app.openBookingModalForRoom(roomId, roomName);
+          } else if (window.app && typeof window.app.openBookingModalFromCurrentRoom === 'function') {
+            window.app.openBookingModalFromCurrentRoom();
+          }
+        };
+        if (window.bootstrap && detailEl.classList.contains('show')) {
+          const detailInstance = bootstrap.Modal.getInstance(detailEl);
+          if (detailInstance) {
+            detailEl.addEventListener('hidden.bs.modal', openTargetBooking, { once: true });
+            detailInstance.hide();
+            return;
+          }
+        }
+        openTargetBooking();
+      });
+    }
+
     detailEl.addEventListener('show.bs.modal', function (event) {
       const card = cardOf(event.relatedTarget);
       if (!card || !card.dataset.room) return;
@@ -158,7 +229,9 @@ document.addEventListener('DOMContentLoaded', function () {
       detailRoomCard = card;
       detailRoomId = card.dataset.roomId;
       const d = JSON.parse(card.dataset.room);
-      const used = d.status === 'terpakai';
+      const status = (d.status || 'kosong').toLowerCase();
+      const used = status === 'terpakai';
+      const partial = status === 'sebagian';
       const type = d.room_type || 'Lain-Lain';
 
       // textContent (bukan innerHTML) agar isi database tidak bisa menyisipkan HTML
@@ -167,13 +240,21 @@ document.addEventListener('DOMContentLoaded', function () {
       field('title').textContent = type + ' - ' + dash(d.building) + ' Lantai ' + d.floor;
 
       // Banner status
-      field('status-banner').className = 'room-detail-status-bar ' + (used ? 'terpakai' : 'kosong');
-      field('status-label').textContent = used ? 'TERPAKAI (IN USE)' : 'KOSONG (AVAILABLE)';
+      field('status-banner').className = 'room-detail-status-bar ' + status;
+      field('status-label').textContent = used
+        ? 'TERPAKAI (IN USE)'
+        : (partial ? 'ADA SLOT KOSONG' : 'KOSONG (AVAILABLE)');
       if (d.filter_date) {
-        const count = Array.isArray(d.date_sessions) ? d.date_sessions.length : 1;
-        field('status-text').textContent = used
-          ? 'Terdapat ' + count + ' jadwal/peminjaman pada tanggal ini.'
-          : 'Tidak ada jadwal atau peminjaman pada tanggal ini.';
+        const count = Array.isArray(d.date_sessions) ? d.date_sessions.length : 0;
+        if (partial) {
+          field('status-text').textContent = 'Terdapat ' + count + ' jadwal dan ' + (d.bookable_slots || 0) + ' slot kosong yang dapat dipinjam.';
+        } else if (used) {
+          field('status-text').textContent = count > 0
+            ? 'Terdapat ' + count + ' jadwal/peminjaman penuh pada tanggal ini.'
+            : 'Tidak ada slot yang dapat dipinjam pada tanggal ini.';
+        } else {
+          field('status-text').textContent = 'Tidak ada jadwal atau peminjaman pada tanggal ini.';
+        }
       } else {
         field('status-text').textContent = used
           ? (d.current_course ? 'Sedang berlangsung: ' + d.current_course
@@ -182,7 +263,7 @@ document.addEventListener('DOMContentLoaded', function () {
           : 'Ruangan tidak sedang digunakan dan siap dialokasikan.';
       }
 
-      // Tombol peminjaman hanya untuk ruangan kosong
+      // Tombol peminjaman tampil selama belum penuh (kosong atau sebagian)
       field('borrow').classList.toggle('d-none', used);
 
       // Foto + keterangan lokasi
@@ -210,17 +291,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
       const sessionValue = field('session');
       const sessionSub = field('session-sub');
-      if (used && d.current_course) {
+      if (partial) {
+        sessionValue.textContent = 'Ada ' + (d.bookable_slots || 0) + ' Slot Tersedia';
+        sessionSub.textContent = formatFreeRangesText(d.free_ranges) || 'Tersedia untuk booking';
+      } else if (used && d.current_course) {
         sessionValue.textContent = d.current_course;
         sessionSub.textContent = [d.current_lecturer, d.current_class,
         (d.current_start || '') + ' - ' + (d.current_end || '') + ' WIB'].filter(Boolean).join(' • ');
       } else if (used) {
-        sessionValue.textContent = d.current_purpose ? 'Dipinjam' : 'Sedang Digunakan';
+        sessionValue.textContent = d.current_purpose ? 'Dipinjam' : (d.filter_date ? 'Tidak Ada Slot Tersedia' : 'Sedang Digunakan');
         sessionSub.textContent = [d.current_purpose, d.booking_class,
         (d.current_start && d.current_end) ? (d.current_start + ' - ' + d.current_end + ' WIB') : ''].filter(Boolean).join(' • ');
+      } else if (d.filter_date) {
+        sessionValue.textContent = 'Tidak Ada Jadwal';
+        sessionSub.textContent = '07.00 - 18.00 WIB  |  Tersedia untuk booking';
       } else {
-        sessionValue.textContent = d.filter_date ? 'Tidak Ada Jadwal' : 'Tidak Ada Sesi Aktif';
-        sessionSub.textContent = (d.free_from || OPEN_TIME) + ' - ' + (d.free_until || CLOSE_TIME) + ' WIB' + '  |  ' + 'Tersedia untuk booking';
+        sessionValue.textContent = 'Tidak Ada Sesi Aktif';
+        sessionSub.textContent = formatRealTimeFreeText(d.free_from, d.free_until, d.next_event_type);
       }
       sessionSub.title = sessionSub.textContent;   // teks panjang dipotong "..." oleh CSS; isi lengkap tampil saat kursor diarahkan
 
@@ -259,9 +346,14 @@ document.addEventListener('DOMContentLoaded', function () {
   if (scheduleEl) {
     const sField = function (name) { return scheduleEl.querySelector('[data-field="' + name + '"]'); };
     const tabsBox = sField('sch-tabs');
+    const dateBanner = sField('sch-date-banner');
     const tbody = sField('sch-rows');
     const tableWrap = sField('sch-table');
     const emptyBox = sField('sch-empty');
+    const freeWrap = sField('sch-free-wrap');
+    const freeList = sField('sch-free-list');
+    const footnote = sField('sch-footnote');
+    const schBorrowBtn = sField('sch-borrow');
     const hasError = scheduleEl.dataset.error === '1';
 
     const dayShort = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
@@ -270,6 +362,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const TODAY = Number(scheduleEl.dataset.today) || 1;   // 1 = Senin ... 7 = Minggu (dari atribut data-today)
 
     let current = [];
+    let activeSchRoom = { id: '', name: '' };
 
     function td(text, className) {
       const cell = document.createElement('td');
@@ -278,38 +371,64 @@ document.addEventListener('DOMContentLoaded', function () {
       return cell;
     }
 
+    function renderSessionRows(rows, emptyMessage) {
+      tbody.replaceChildren();
+      tableWrap.classList.toggle('d-none', rows.length === 0);
+      emptyBox.classList.toggle('d-none', rows.length > 0);
+      emptyBox.textContent = emptyMessage;
+
+      rows.forEach(function (s) {
+        const tr = document.createElement('tr');
+        const courseCell = document.createElement('td');
+        const name = document.createElement('div');
+        name.className = 'fw-semibold';
+        name.textContent = s.course || s.purpose || 'Peminjaman Ruang';
+        courseCell.appendChild(name);
+        if (s.code || s.is_done) {
+          const meta = document.createElement('small');
+          meta.className = 'text-muted';
+          meta.textContent = [s.code || '', s.is_done ? 'Selesai' : ''].filter(Boolean).join(' · ');
+          courseCell.appendChild(meta);
+        }
+        tr.append(td(s.start + ' - ' + s.end, 'fw-semibold text-nowrap'), courseCell, td(s.lecturer || '-'), td(s.classroom || '-'));
+        tbody.appendChild(tr);
+      });
+    }
+
     function renderDay(day) {
       tabsBox.querySelectorAll('button').forEach(function (b) {
         b.classList.toggle('active', Number(b.dataset.day) === day);
       });
 
       const rows = current.filter(function (s) { return s.day === day; });
-      tbody.replaceChildren();
-      tableWrap.classList.toggle('d-none', rows.length === 0);
-      emptyBox.classList.toggle('d-none', rows.length > 0);
+      const emptyMsg = hasError
+        ? 'Data jadwal tidak tersedia.'
+        : (current.length === 0
+          ? 'Ruangan ini belum memiliki jadwal kuliah.'
+          : 'Tidak ada jadwal kuliah pada hari ' + dayFull[day - 1] + '.');
+      renderSessionRows(rows, emptyMsg);
+    }
 
-      if (hasError) {
-        emptyBox.textContent = 'Data jadwal tidak tersedia.';
-      } else if (current.length === 0) {
-        emptyBox.textContent = 'Ruangan ini belum memiliki jadwal kuliah.';
-      } else {
-        emptyBox.textContent = 'Tidak ada jadwal kuliah pada hari ' + dayFull[day - 1] + '.';
-      }
-
-      rows.forEach(function (s) {
-        const tr = document.createElement('tr');
-
-        const courseCell = document.createElement('td');
-        const name = document.createElement('div');
-        name.className = 'fw-semibold';
-        name.textContent = s.course;
-        const code = document.createElement('small');
-        code.className = 'text-muted';
-        code.textContent = s.code;
-        courseCell.append(name, code);
-
-        tr.append(td(s.start + ' - ' + s.end, 'fw-semibold text-nowrap'), courseCell, td(s.lecturer), td(s.classroom));
-        tbody.appendChild(tr);
+    if (schBorrowBtn) {
+      schBorrowBtn.addEventListener('click', function () {
+        if (!sharedIsLoggedIn) {
+          window.location.href = sharedLoginUrl;
+          return;
+        }
+        const openBooking = function () {
+          if (window.app && typeof window.app.openBookingModalForRoom === 'function') {
+            window.app.openBookingModalForRoom(activeSchRoom.id, activeSchRoom.name);
+          }
+        };
+        if (window.bootstrap && scheduleEl.classList.contains('show')) {
+          const inst = bootstrap.Modal.getInstance(scheduleEl);
+          if (inst) {
+            scheduleEl.addEventListener('hidden.bs.modal', openBooking, { once: true });
+            inst.hide();
+            return;
+          }
+        }
+        openBooking();
       });
     }
 
@@ -336,13 +455,50 @@ document.addEventListener('DOMContentLoaded', function () {
       if (!card || !card.dataset.room) return;
       activeCard = card;
       const d = JSON.parse(card.dataset.room);
+      const roomId = card.dataset.roomId || '';
+      activeSchRoom = { id: roomId, name: d.name || '' };
 
-      current = allSchedules[card.dataset.roomId] || [];
+      const selectedDate = d.filter_date || (document.getElementById('filterTanggal') && document.getElementById('filterTanggal').value) || '';
+      const isDateMode = Boolean(d.filter_date && Array.isArray(d.date_sessions));
+
       sField('sch-name').textContent = 'Jadwal ' + d.name;
+
+      if (isDateMode) {
+        tabsBox.classList.add('d-none');
+        if (dateBanner) {
+          dateBanner.textContent = 'Jadwal aktual pada ' + formatDateId(d.filter_date);
+          dateBanner.classList.remove('d-none');
+        }
+        sField('sch-location').textContent = d.building + ' \u00b7 Lantai ' + d.floor + ' \u00b7 ' + d.date_sessions.length + ' sesi terjadwal/dibooking';
+        renderSessionRows(d.date_sessions, 'Tidak ada jadwal perkuliahan atau peminjaman pada tanggal ini.');
+
+        if (freeWrap && freeList) {
+          freeList.replaceChildren();
+          const ranges = Array.isArray(d.free_ranges) ? d.free_ranges : [];
+          if (ranges.length > 0) {
+            ranges.forEach(function (rg) {
+              freeList.appendChild(el('span', 'slot-free-chip', dotTime(rg.start) + ' - ' + dotTime(rg.end) + ' WIB (' + rg.slots + ' slot)'));
+            });
+          } else {
+            freeList.appendChild(el('span', 'text-muted small', 'Penuh / tidak ada slot kosong tersedia pada tanggal ini.'));
+          }
+          freeWrap.classList.remove('d-none');
+        }
+        if (footnote) footnote.classList.add('d-none');
+        if (schBorrowBtn) schBorrowBtn.classList.toggle('d-none', !((d.bookable_slots || 0) > 0));
+        return;
+      }
+
+      tabsBox.classList.remove('d-none');
+      if (dateBanner) dateBanner.classList.add('d-none');
+      if (freeWrap) freeWrap.classList.add('d-none');
+      if (footnote) footnote.classList.remove('d-none');
+      if (schBorrowBtn) schBorrowBtn.classList.add('d-none');
+
+      current = allSchedules[roomId] || [];
       sField('sch-location').textContent =
         d.building + ' \u00b7 Lantai ' + d.floor + ' \u00b7 ' + current.length + ' sesi per minggu';
       let targetDay = TODAY;
-      const selectedDate = d.filter_date || (document.getElementById('filterTanggal') && document.getElementById('filterTanggal').value);
       if (selectedDate) {
         const parts = selectedDate.split('-').map(Number);
         if (parts.length === 3) {
@@ -361,33 +517,13 @@ document.addEventListener('DOMContentLoaded', function () {
   const PER_PAGE = 9;
   const grid = document.getElementById('roomCardsGrid');
   if (!grid) return;
+  const isLoggedIn = grid.dataset.loggedIn === '1';
+  const loginUrl = grid.dataset.loginUrl || 'index.php?controller=auth&action=login';
 
   let allSchedules = {};
   try {
     allSchedules = JSON.parse(document.getElementById('roomSchedulesData')?.textContent || '{}') || {};
   } catch (e) { allSchedules = {}; }
-
-  const nowWibHm = () => {
-    const parts = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Jakarta', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-    }).formatToParts(new Date());
-    const get = (t) => parts.find(p => p.type === t).value;
-    return {
-      day: { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[get('weekday')] || 0,
-      time: get('hour') + ':' + get('minute')
-    };
-  };
-
-  const computeFreeRange = (roomId) => {
-    const now = nowWibHm();
-    let from = '07:00', until = '17:30';
-    (allSchedules[roomId] || []).forEach(s => {
-      if (Number(s.day) !== now.day) return;
-      if (s.end <= now.time && s.end > from) from = s.end;
-      if (s.start > now.time && s.start < until) until = s.start;
-    });
-    return [from, until];
-  };
 
   const fmtDot = (t) => (t ? String(t).slice(0, 5).replace(':', '.') : '');
 
@@ -433,9 +569,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
   const matches = (c) => {
     const cap = +c.dataset.capacity;
-    const classes = parseClasses(c);
+    const cardStatus = (c.dataset.status || '').toUpperCase();
+    const statusMatch = state.status === 'ALL'
+      || (state.status === 'KOSONG' && (cardStatus === 'KOSONG' || cardStatus === 'SEBAGIAN'))
+      || cardStatus === state.status;
     return (!state.keyword || c.dataset.name.includes(state.keyword))
-      && (state.status === 'ALL' || c.dataset.status === state.status)
+      && statusMatch
       && (state.floor === 'ALL' || c.dataset.floor === state.floor)
       && (state.cap === 'ALL'
         || (state.cap === 'LT30' && cap < 30)
@@ -453,7 +592,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (d.filter_date) {
       const sessions = Array.isArray(d.date_sessions) ? d.date_sessions : [];
-      if (status === 'terpakai' && sessions.length > 0) {
+      if (status === 'sebagian') {
+        const slotsCount = Number(d.bookable_slots || 0);
+        const titleWrap = createEl('div', 'occupancy-title');
+        titleWrap.appendChild(createEl('span', 'card-status-dot amber'));
+        titleWrap.appendChild(createEl('span', '', `Ada Slot Kosong (${slotsCount} slot) \u00b7 ${sessions.length} sesi`));
+        const subText = formatFreeRangesText(d.free_ranges) || 'Tersedia untuk booking';
+        box.append(titleWrap, createEl('div', 'occupancy-detail-sub', subText));
+      } else if (status === 'terpakai' && sessions.length > 0) {
         const picked = (state.kelas !== 'ALL'
           ? sessions.find(s => s.classroom === state.kelas)
           : null) || sessions[0];
@@ -469,11 +615,16 @@ document.addEventListener('DOMContentLoaded', function () {
           `${fmtDot(picked.start)} - ${fmtDot(picked.end)} WIB`
         ].filter(Boolean).join(' • ') + extra;
         box.append(titleWrap, createEl('div', 'occupancy-detail-sub', subText));
+      } else if (status === 'terpakai') {
+        const titleWrap = createEl('div', 'occupancy-title');
+        titleWrap.appendChild(createEl('span', 'card-status-dot red'));
+        titleWrap.appendChild(createEl('span', '', 'Tidak Ada Slot Tersedia'));
+        box.append(titleWrap, createEl('div', 'occupancy-detail-sub', 'Waktu peminjaman sudah lewat'));
       } else {
         const titleWrap = createEl('div', 'occupancy-title');
         titleWrap.appendChild(createEl('span', 'card-status-dot green'));
         titleWrap.appendChild(createEl('span', '', 'Tidak Ada Jadwal pada Tanggal Ini'));
-        box.append(titleWrap, createEl('div', 'occupancy-detail-sub', '07.00 - 17.30 WIB'));
+        box.append(titleWrap, createEl('div', 'occupancy-detail-sub', '07.00 - 18.00 WIB'));
       }
       return;
     }
@@ -494,22 +645,38 @@ document.addEventListener('DOMContentLoaded', function () {
         box.appendChild(titleWrap);
       }
     } else {
-      const [from, until] = computeFreeRange(card.dataset.roomId);
       const titleWrap = createEl('div', 'occupancy-title');
       titleWrap.appendChild(createEl('span', 'card-status-dot green'));
       titleWrap.appendChild(createEl('span', '', 'Ruangan Kosong - Siap Digunakan'));
-      box.append(titleWrap, createEl('div', 'occupancy-detail-sub', `${fmtDot(from)} - ${fmtDot(until)} WIB`));
+      box.append(titleWrap, createEl('div', 'occupancy-detail-sub', formatRealTimeFreeText(d.free_from, d.free_until, d.next_event_type)));
     }
   };
 
   const syncCardAction = (card, status) => {
     const btn = card.querySelector('.btn-card-action');
     if (!btn) return;
-    const isEmpty = status === 'kosong';
-    btn.setAttribute('data-bs-target', isEmpty ? '#bookingModal' : '#modalRoomSchedule');
+    const isBorrowable = status === 'kosong' || status === 'sebagian';
+    if (isBorrowable && !isLoggedIn) {
+      btn.removeAttribute('data-bs-toggle');
+      btn.removeAttribute('data-bs-target');
+    } else {
+      btn.setAttribute('data-bs-toggle', 'modal');
+      btn.setAttribute('data-bs-target', isBorrowable ? '#bookingModal' : '#modalRoomSchedule');
+    }
     const label = btn.querySelector('span:first-child');
-    if (label) label.textContent = isEmpty ? 'Pinjam Ruangan' : 'Cek Jadwal';
+    if (label) label.textContent = isBorrowable ? 'Pinjam Ruangan' : 'Cek Jadwal';
   };
+
+  grid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-card-action');
+    if (!btn || isLoggedIn) return;
+    const card = btn.closest('.room-card');
+    const st = card ? (card.dataset.status || '').toUpperCase() : '';
+    if (st === 'KOSONG' || st === 'SEBAGIAN') {
+      e.preventDefault();
+      window.location.href = loginUrl;
+    }
+  });
 
   const updateModeBadge = (isoDate, loading = false) => {
     const badge = document.getElementById('filterModeBadge');
@@ -532,8 +699,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (totalEl && stats.total !== undefined) totalEl.textContent = stats.total;
     if (inUseEl && stats.terpakai !== undefined) inUseEl.textContent = stats.terpakai;
     if (availEl && stats.kosong !== undefined) availEl.textContent = stats.kosong;
-    if (inUseSub) inUseSub.textContent = payload.date ? 'Terjadwal / Dibooking' : 'Perkuliahan Aktif';
-    if (availSub) availSub.textContent = payload.date ? 'Kosong Sepanjang Hari' : 'Siap Digunakan';
+    if (inUseSub) inUseSub.textContent = payload.date ? 'Penuh / Tidak Tersedia' : 'Perkuliahan Aktif';
+    if (availSub) {
+      availSub.textContent = payload.date
+        ? `${stats.kosong_penuh ?? 0} Sepanjang Hari \u00b7 ${stats.sebagian ?? 0} Sebagian`
+        : 'Siap Digunakan';
+    }
 
     const byId = new Map((payload.rooms || []).map(r => [String(r.id), r]));
     cards.forEach(card => {
@@ -563,15 +734,21 @@ document.addEventListener('DOMContentLoaded', function () {
         booking_class: r.booking_class,
         free_from: r.free_from,
         free_until: r.free_until,
+        next_event_type: r.next_event_type,
         classes: r.classes || [],
         date_sessions: r.date_sessions,
-        filter_date: r.filter_date
+        filter_date: r.filter_date,
+        total_slots: r.total_slots,
+        free_slots: r.free_slots,
+        bookable_slots: r.bookable_slots,
+        free_ranges: r.free_ranges
       });
 
       const badge = card.querySelector('.room-status-badge');
       if (badge) {
+        const badgeText = status === 'sebagian' ? 'ADA SLOT' : status.toUpperCase();
         badge.className = 'room-status-badge ' + status;
-        badge.replaceChildren(createEl('span', 'status-dot'), document.createTextNode(status.toUpperCase()));
+        badge.replaceChildren(createEl('span', 'status-dot'), document.createTextNode(badgeText));
       }
       syncCardAction(card, status);
       syncCardOccupancy(card, r);

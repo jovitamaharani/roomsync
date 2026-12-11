@@ -58,15 +58,12 @@ switch ($view) {
         $currentUser = Auth::user();
         $userId = $currentUser['id'] ?? ($_SESSION['user']['id'] ?? null);
         $userRole = $currentUser['role'] ?? ($_SESSION['user']['role'] ?? null);
+        $userClassId = $currentUser['class_id'] ?? ($_SESSION['user']['class_id'] ?? null);
 
         $from = date('Y-m-d', strtotime('-30 days'));
         $to = date('Y-m-d', strtotime('+30 days'));
 
-        if ($userRole === 'Admin') {
-            $logs = [];
-        } else {
-            $logs = $logModel->getHistory($from, $to, null, $userId, $userRole);
-        }
+        $logs = $logModel->getHistory($from, $to, null, $userId, $userRole, 5000, $userClassId);
         $rooms = $logModel->getRoomNames();
 
         require_once __DIR__ . '/riwayat/index.php';
@@ -83,7 +80,7 @@ switch ($view) {
 
     case 'activity':
     case 'activity_control':
-        Auth::requireRole(['Admin', 'Mahasiswa', 'Ketua Kelas']);
+        Auth::requireRole(['Admin', 'Ketua Kelas']);
         require_once __DIR__ . '/activity_control/index.php';
         break;
 
@@ -102,7 +99,7 @@ switch ($view) {
 
     case 'laporan_bubar':
     case 'laporan-bubar':
-        Auth::requireRole(['Admin', 'Mahasiswa', 'Ketua Kelas']);
+        Auth::requireRole(['Admin', 'Ketua Kelas']);
         require_once __DIR__ . '/laporan_bubar/index.php';
         break;
 
@@ -158,9 +155,14 @@ switch ($view) {
                         'booking_class' => $r['booking_class'] ?? null,
                         'free_from' => !empty($r['free_from']) ? substr((string) $r['free_from'], 0, 5) : null,
                         'free_until' => !empty($r['free_until']) ? substr((string) $r['free_until'], 0, 5) : null,
+                        'next_event_type' => $r['next_event_type'] ?? null,
                         'classes' => $classes,
                         'date_sessions' => $r['date_sessions'] ?? null,
                         'filter_date' => $r['filter_date'] ?? null,
+                        'total_slots' => isset($r['total_slots']) ? (int) $r['total_slots'] : null,
+                        'free_slots' => isset($r['free_slots']) ? (int) $r['free_slots'] : null,
+                        'bookable_slots' => isset($r['bookable_slots']) ? (int) $r['bookable_slots'] : null,
+                        'free_ranges' => $r['free_ranges'] ?? null,
                     ];
                 }, $rooms),
             ], JSON_UNESCAPED_UNICODE);
