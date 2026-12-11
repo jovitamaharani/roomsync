@@ -15,32 +15,75 @@ $esc = fn($v) => htmlspecialchars((string) $v, ENT_QUOTES);
 $user = Auth::user() ?? [];
 
 // ---------- Data form ----------
+$today = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+$dayNames = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
+$indoDays = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
+$indoMonths = [1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des'];
+$formatIndoDate = static function (string $d) use ($indoDays, $indoMonths): string {
+  $dt = DateTime::createFromFormat('Y-m-d', $d);
+  if (!$dt) {
+    return $d;
+  }
+  return $indoDays[(int) $dt->format('N')] . ', ' . $dt->format('d') . ' ' . $indoMonths[(int) $dt->format('n')] . ' ' . $dt->format('Y');
+};
+
+$reqScheduleId = trim((string) ($_GET['schedule_id'] ?? ''));
+$reqDate = trim((string) ($_GET['date'] ?? ''));
+$hasTargetQuery = ($reqScheduleId !== '' || $reqDate !== '');
+$targetError = null;
+$hasValidTarget = false;
+
 $sessions = [];
 $activityTypes = [];
 $userClass = null;
 $loadError = null;
+$targetSession = null;
 try {
   $reportModel = new Report($db);
   $sessions = $reportModel->getSessions($user, true);   // hanya yang belum dilaporkan
   $activityTypes = $reportModel->getActivityTypes();
   $userClass = $reportModel->getClassName($user['class_id'] ?? null);
+
+  if ($hasTargetQuery) {
+    $validDate = $reportModel->isValidDate($reqDate);
+    if ($reqScheduleId === '' || $validDate === null || $validDate > $today) {
+      $targetError = 'Parameter tanggal atau jadwal untuk pengisian jurnal tidak valid.';
+    } else {
+      $targetSession = $reportModel->findSessionByScheduleAndDate($user, $reqScheduleId, $validDate);
+      if (!$targetSession) {
+        $targetError = 'Sesi jadwal tidak ditemukan, belum dimulai, dibatalkan, atau bukan milik kelas Anda.';
+      } elseif ($targetSession['reported']) {
+        $targetError = 'Jurnal untuk sesi ini pada tanggal tersebut sudah diisi.';
+      } else {
+        $hasValidTarget = true;
+        $reqDate = $validDate;
+        $exists = false;
+        foreach ($sessions as $s) {
+          if ($s['key'] === $targetSession['key']) {
+            $exists = true;
+            break;
+          }
+        }
+        if (!$exists) {
+          array_unshift($sessions, $targetSession);
+        }
+      }
+    }
+  }
 } catch (Throwable $e) {
   error_log('[user/activity_control] ' . $e->getMessage());
   $loadError = 'Data sesi tidak dapat dimuat saat ini.';
 }
 
-$canReport = Report::canReport($user);
+$canReport = Report::canAccessActivityControl($user);
 
 $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 $old = $_SESSION['activity_old'] ?? [];
 unset($_SESSION['activity_old']);
 
-$dayNames = [1 => 'Sen', 2 => 'Sel', 3 => 'Rab', 4 => 'Kam', 5 => 'Jum', 6 => 'Sab', 7 => 'Min'];
-$today = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
-
-// Sesi terpilih: isian lama, jika tidak ada pilih yang sedang berlangsung, jika tidak yang pertama
-$selectedKey = $old['session'] ?? '';
+// Sesi terpilih: target URL/isian lama, jika tidak ada pilih yang sedang berlangsung, jika tidak yang pertama
+$selectedKey = $old['session'] ?? ($hasValidTarget && $targetSession ? $targetSession['key'] : '');
 if ($selectedKey === '') {
   foreach ($sessions as $s) {
     if ($s['in_progress']) {
@@ -51,6 +94,38 @@ if ($selectedKey === '') {
 }
 if ($selectedKey === '' && $sessions) {
   $selectedKey = $sessions[0]['key'];
+}
+
+$selectedSession = null;
+foreach ($sessions as $s) {
+  if ($s['key'] === $selectedKey) {
+    $selectedSession = $s;
+    break;
+  }
+}
+$selectedDate = $selectedSession['date'] ?? $today;
+$isSusulanMode = $selectedSession !== null && $selectedSession['date'] < $today;
+if (!$userClass && $selectedSession) {
+  $userClass = $selectedSession['class'] ?? null;
+}
+$backHref = $hasTargetQuery ? 'index.php?controller=user&view=riwayat' : 'index.php?controller=user&view=rooms';
+
+$selectedActivityTypeId = trim((string) ($old['activity_type_id'] ?? ''));
+if ($selectedActivityTypeId === '' && $activityTypes) {
+  foreach ($activityTypes as $t) {
+    if (stripos((string) ($t['name'] ?? ''), 'Perkuliahan Teori') !== false) {
+      $selectedActivityTypeId = (string) $t['id'];
+      break;
+    }
+  }
+  if ($selectedActivityTypeId === '') {
+    foreach ($activityTypes as $t) {
+      if (stripos((string) ($t['name'] ?? ''), 'perkuliahan') !== false) {
+        $selectedActivityTypeId = (string) $t['id'];
+        break;
+      }
+    }
+  }
 }
 
 // Ruang unik dari semua sesi (select ruang hanya menampilkan ruang sesi terpilih)
@@ -70,7 +145,6 @@ require_once __DIR__ . '/../components/navbar.php';
     <div class="subpage-header">
       <div class="subpage-header-container">
         <div class="subpage-title-group">
-          <a href="index.php?controller=user&view=rooms" class="back-link">Kembali ke Ruang Kelas</a>
           <h1>Activity Control</h1>
           <p>Isi jurnal aktivitas berdasarkan jadwal kelas hari ini.</p>
         </div>
@@ -87,9 +161,11 @@ require_once __DIR__ . '/../components/navbar.php';
         <?php endif; ?>
         <?php if ($loadError): ?>
           <div class="alert alert-warning mb-3" role="alert"><?= $esc($loadError) ?></div>
+        <?php elseif ($targetError): ?>
+          <div class="alert alert-warning mb-3" role="alert"><?= $esc($targetError) ?></div>
         <?php elseif (!$canReport): ?>
           <div class="alert alert-info mb-3" role="alert">
-            Jurnal activity control hanya dapat diisi oleh mahasiswa yang terdaftar pada sebuah kelas.
+            Jurnal activity control hanya dapat diisi oleh Ketua Kelas yang terdaftar pada sebuah kelas.
           </div>
         <?php elseif (!$hasSessions): ?>
           <div class="alert alert-info mb-3" role="alert">
@@ -97,15 +173,29 @@ require_once __DIR__ . '/../components/navbar.php';
           </div>
         <?php endif; ?>
 
+        <div id="susulanNoticeBox"
+          class="alert alert-warning d-flex align-items-center gap-2 mb-3 <?= $isSusulanMode ? '' : 'd-none' ?>"
+          role="alert">
+          <i class="bi bi-clock-history"></i>
+          <span id="susulanNoticeText"><?= $isSusulanMode ? $esc('Pengisian Jurnal Susulan · ' . $formatIndoDate($selectedDate)) : '' ?></span>
+        </div>
+
         <div class="activity-form-heading">
           <h2 id="reportModalRoomTitle">Activity Control</h2>
         </div>
         <form id="activityReportForm" method="POST" action="index.php?controller=activity_control&action=store">
           <input type="hidden" name="csrf_token" value="<?= $esc(Auth::csrfToken()) ?>">
+          <input type="hidden" name="report_date" id="reportDateInput" value="<?= $esc($selectedDate) ?>">
+          <?php if ($hasValidTarget && $targetSession): ?>
+            <input type="hidden" name="session" value="<?= $esc($targetSession['key']) ?>">
+            <input type="hidden" name="schedule_id" value="<?= $esc($targetSession['schedule_id']) ?>">
+            <input type="hidden" name="target_schedule_id" value="<?= $esc($reqScheduleId) ?>">
+            <input type="hidden" name="target_date" value="<?= $esc($reqDate) ?>">
+          <?php endif; ?>
           <div class="activity-form-body">
 
             <!-- Special Notice: The Override Mechanism -->
-            <div class="override-notice-box activity-status-callout">
+            <div id="realtimeStatusNotice" class="override-notice-box activity-status-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
               <div class="notice-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -125,8 +215,8 @@ require_once __DIR__ . '/../components/navbar.php';
             <div class="form-row-2col">
               <div class="form-group">
                 <label class="form-label" for="reportClass">Kelas Mahasiswa</label>
-                <input type="text" id="reportClass" class="form-control readonly-input"
-                  value="<?= $esc($userClass ?? '-') ?>" readonly>
+                <input type="text" id="reportClass" class="form-control"
+                  value="<?= $esc($userClass ?? '-') ?>" disabled>
               </div>
               <div class="form-group">
                 <label class="form-label" for="reportRoomSelect">Ruang Kuliah</label>
@@ -144,7 +234,7 @@ require_once __DIR__ . '/../components/navbar.php';
             <!-- Sesi kuliah sesuai jadwal -->
             <div class="form-group">
               <label class="form-label" for="reportMataKuliah">Mata Kuliah</label>
-              <select id="reportMataKuliah" name="session" class="form-select" <?= $hasSessions ? 'required' : 'disabled' ?>>
+              <select id="reportMataKuliah" name="session" class="form-select" <?= ($hasSessions && !$hasValidTarget) ? 'required' : 'disabled' ?>>
                 <?php if (!$hasSessions): ?>
                   <option value="">Tidak ada sesi yang perlu dilaporkan</option>
                 <?php endif; ?>
@@ -155,7 +245,9 @@ require_once __DIR__ . '/../components/navbar.php';
                   ?>
                   <option value="<?= $esc($s['key']) ?>" data-room-id="<?= $esc($s['room_id']) ?>"
                     data-room="<?= $esc($s['room']) ?>" data-class="<?= $esc($s['class']) ?>"
+                    data-date="<?= $esc($s['date']) ?>" data-date-indo="<?= $esc($formatIndoDate($s['date'])) ?>"
                     data-start="<?= $esc($s['start']) ?>" data-end="<?= $esc($s['end']) ?>"
+                    data-dismissed-at="<?= $esc($s['dismissed_at'] ?? '') ?>"
                     data-in-progress="<?= $s['in_progress'] ? '1' : '0' ?>" <?= $selectedKey === $s['key'] ? 'selected' : '' ?>>
                     <?= $esc($label) ?>
                   </option>
@@ -177,6 +269,12 @@ require_once __DIR__ . '/../components/navbar.php';
               </div>
             </div>
 
+            <div class="form-group">
+              <label class="form-label" for="reportJamMahasiswaKeluar">Jam Selesai Kelas / Mahasiswa Keluar (WIB)</label>
+              <input type="time" id="reportJamMahasiswaKeluar" name="student_leaving" class="form-control"
+                value="<?= $esc($old['student_leaving'] ?? '') ?>" required>
+            </div>
+
             <!-- Activity Type & Method (From SKPL Requirements) -->
             <div class="form-row-2col">
               <div class="form-group">
@@ -184,7 +282,7 @@ require_once __DIR__ . '/../components/navbar.php';
                 <div class="select-wrapper">
                   <select id="reportJenisAktivitas" name="activity_type_id" class="form-select" required>
                     <?php foreach ($activityTypes as $t): ?>
-                      <option value="<?= $esc($t['id']) ?>">
+                      <option value="<?= $esc($t['id']) ?>" <?= strcasecmp($selectedActivityTypeId, (string) $t['id']) === 0 ? 'selected' : '' ?>>
                         <?= $esc($t['name']) ?>
                       </option>
                     <?php endforeach; ?>
@@ -224,13 +322,14 @@ require_once __DIR__ . '/../components/navbar.php';
 
             <div class="form-group">
               <label class="form-label" for="reportCatatanMateri">Materi Perkuliahan & Catatan Jurnal</label>
-              <textarea id="reportCatatanMateri" name="description" class="form-control text-area" rows="3"
+              <input type="text" id="reportCatatanMateri" name="description" class="form-control"
                 maxlength="2000" required
-                placeholder="Contoh: Implementasi State Management SPA dan Event Bubbling pada Frontend..."><?= $esc($old['description'] ?? '') ?></textarea>
+                placeholder="Contoh: Implementasi State Management SPA dan Event Bubbling pada Frontend..."
+                value="<?= $esc($old['description'] ?? '') ?>">
             </div>
 
             <!-- PROMINENT MAHASISWA BUBAR TRIGGER SECTION (KF-07) -->
-            <div class="bubar-action-card activity-bubar-callout">
+            <div id="bubarActionCard" class="bubar-action-card activity-bubar-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
               <div class="bubar-header">
                 <div class="bubar-badge-icon">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2">
@@ -265,7 +364,7 @@ require_once __DIR__ . '/../components/navbar.php';
           </div>
 
           <div class="activity-form-footer">
-            <a href="index.php?controller=user&view=rooms"
+            <a href="<?= $esc($backHref) ?>"
               class="btn btn-outline-secondary rounded-pill px-4 py-2 fw-semibold d-inline-flex align-items-center gap-2"
               style="text-decoration: none;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
@@ -300,15 +399,40 @@ require_once __DIR__ . '/../components/navbar.php';
     const classInput = document.getElementById('reportClass');
     const enterInput = document.getElementById('reportJamMasuk');
     const leaveInput = document.getElementById('reportJamKeluar');
+    const studentLeavingInput = document.getElementById('reportJamMahasiswaKeluar');
     const bubarBtn = document.getElementById('btnMahasiswaBubar');
+    const bubarCard = document.getElementById('bubarActionCard');
+    const realtimeNotice = document.getElementById('realtimeStatusNotice');
+    const reportDateInput = document.getElementById('reportDateInput');
+    const susulanBox = document.getElementById('susulanNoticeBox');
+    const susulanText = document.getElementById('susulanNoticeText');
     const title = document.getElementById('reportModalRoomTitle');
+    const todayWib = <?= json_encode($today) ?>;
 
     function apply(fromUserChange) {
       const opt = sessionSel.options[sessionSel.selectedIndex];
       const hasSession = !!(opt && opt.dataset.roomId);
+      const sessionDate = hasSession ? (opt.dataset.date || '') : '';
+      const isSusulan = hasSession && sessionDate !== '' && sessionDate < todayWib;
 
-      // Tombol Bubar hanya aktif untuk sesi yang sedang berlangsung
-      bubarBtn.disabled = !(hasSession && opt.dataset.inProgress === '1');
+      if (reportDateInput) {
+        reportDateInput.value = sessionDate || todayWib;
+      }
+      if (susulanBox && susulanText) {
+        susulanBox.classList.toggle('d-none', !isSusulan);
+        susulanText.textContent = isSusulan
+          ? ('Pengisian Jurnal Susulan · ' + (opt.dataset.dateIndo || sessionDate))
+          : '';
+      }
+      if (realtimeNotice) {
+        realtimeNotice.classList.toggle('d-none', isSusulan);
+      }
+      if (bubarCard) {
+        bubarCard.classList.toggle('d-none', isSusulan);
+      }
+
+      // Tombol Bubar hanya aktif untuk sesi hari ini yang sedang berlangsung
+      bubarBtn.disabled = !(hasSession && !isSusulan && opt.dataset.inProgress === '1');
       bubarBtn.title = bubarBtn.disabled
         ? 'Tombol aktif hanya saat sesi sedang berlangsung'
         : 'Akhiri pemakaian ruangan sekarang';
@@ -325,6 +449,13 @@ require_once __DIR__ . '/../components/navbar.php';
       // Usulan jam dosen = jam jadwal. Dari pilihan baru: selalu diganti; saat awal: hanya jika kosong.
       if (fromUserChange || !enterInput.value) enterInput.value = opt.dataset.start;
       if (fromUserChange || !leaveInput.value) leaveInput.value = opt.dataset.end;
+      if (studentLeavingInput) {
+        const defaultLeaving = opt.dataset.dismissedAt || opt.dataset.end;
+        if (fromUserChange || !studentLeavingInput.value) {
+          studentLeavingInput.value = defaultLeaving;
+        }
+        studentLeavingInput.max = opt.dataset.end || '';
+      }
     }
 
     sessionSel.addEventListener('change', function () { apply(true); });

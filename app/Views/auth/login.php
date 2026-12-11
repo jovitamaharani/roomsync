@@ -73,7 +73,7 @@ unset($_SESSION['flash'], $_SESSION['old_email']);
                     <?php endif; ?>
 
                     <!-- FORM LOGIN UTAMA -->
-                    <form class="w-100" action="index.php?controller=auth&action=authenticate" method="POST" novalidate>
+                    <form id="loginForm" class="w-100" action="index.php?controller=auth&action=authenticate" method="POST">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(Auth::csrfToken()); ?>">
 
                         <!-- EMAIL -->
@@ -133,9 +133,11 @@ unset($_SESSION['flash'], $_SESSION['old_email']);
                         </div>
 
                         <!-- BUTTON LOGIN -->
-                        <button type="submit" class="btn btn-login w-100 rounded-3">
-                            Masuk
-                            <i class="bi bi-arrow-right-short" aria-hidden="true"></i>
+                        <button type="submit" id="btnLoginSubmit"
+                            class="btn btn-login w-100 rounded-3 d-inline-flex align-items-center justify-content-center gap-2">
+                            <span class="login-spinner" aria-hidden="true"></span>
+                            <span class="btn-login-label">Masuk</span>
+                            <i class="bi bi-arrow-right-short btn-login-arrow" aria-hidden="true"></i>
                         </button>
                     </form>
                 </div>

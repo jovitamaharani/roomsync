@@ -21,7 +21,9 @@ $urlAdmin = $isRouter ? 'index.php?controller=home&action=index' : $basePath . '
 
 $navActive = static fn(array $keys): string => in_array($activePage, $keys, true) ? 'nav-pill-active' : '';
 
-$showActivity = !empty($user);
+$activityAllowedRoles = ['admin', 'ketua kelas'];
+$showActivity = !empty($user)
+  && in_array(strtolower(trim((string) ($user['role'] ?? ''))), $activityAllowedRoles, true);
 
 $userName = (string) ($user['name'] ?? 'Pengguna');
 $userInitial = strtoupper(mb_substr($userName, 0, 1)) ?: 'A';

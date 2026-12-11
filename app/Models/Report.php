@@ -14,7 +14,7 @@ class Report
 
     // Role yang boleh mengisi jurnal (huruf kecil; dibandingkan tanpa membedakan huruf besar/kecil).
     // Syarat tambahan: user punya kelas (student_class_id) dan hanya boleh melaporkan sesi kelasnya sendiri.
-    public const REPORTER_ROLES = ['mahasiswa', 'ketua kelas'];
+    public const REPORTER_ROLES = ['ketua kelas'];
 
     // Sesi yang boleh dilaporkan: hari ini dan N-1 hari ke belakang
     public const WINDOW_DAYS = 7;
@@ -47,17 +47,27 @@ class Report
         return new DateTime('now', new DateTimeZone('Asia/Jakarta'));
     }
 
-    // Boleh mengisi jurnal: mahasiswa (termasuk Ketua Kelas) yang terdaftar pada sebuah kelas
+    // Boleh mengisi jurnal: Ketua Kelas yang terdaftar pada sebuah kelas
     public static function canReport(array $user): bool
     {
         $role = mb_strtolower(trim((string) ($user['role'] ?? '')));
         return in_array($role, self::REPORTER_ROLES, true) && !empty($user['class_id']);
     }
 
-    // Semester mengikuti aturan hub user: Sep-Feb ganjil, Mar-Agu genap
+    public static function isAdmin(array $user): bool
+    {
+        return mb_strtolower(trim((string) ($user['role'] ?? ''))) === 'admin';
+    }
+
+    public static function canAccessActivityControl(array $user): bool
+    {
+        return self::canReport($user) || self::isAdmin($user);
+    }
+
+    // Semester mengikuti fn_semester_of_date() DB: Agu-Jan ganjil, Feb-Jul genap
     private static function semesterFor(int $month): string
     {
-        return ($month >= 6 || $month <= 1) ? 'ganjil' : 'genap';
+        return ($month >= 8 || $month <= 1) ? 'ganjil' : 'genap';
     }
 
     // Mengembalikan [sedangBerlangsung, sudahBerakhir]
@@ -115,9 +125,141 @@ class Report
         return $sessions;
     }
 
-    // Dipakai controller: memastikan sesi yang dikirim form memang diizinkan untuk user ini
-    public function findSession(array $user, string $key): ?array
+    public function isValidDate(?string $date): ?string
     {
+        if (!is_string($date)) {
+            return null;
+        }
+        $date = trim($date);
+        $d = DateTime::createFromFormat('Y-m-d', $date);
+        return ($d && $d->format('Y-m-d') === $date) ? $date : null;
+    }
+
+    // Validasi & muat satu sesi spesifik berdasarkan schedule_id dan tanggal (mendukung jurnal susulan & Admin)
+    public function findSessionByScheduleAndDate(array $user, string $scheduleId, string $date): ?array
+    {
+        if (!self::canAccessActivityControl($user)) {
+            return null;
+        }
+        $scheduleId = trim($scheduleId);
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $scheduleId) !== 1) {
+            return null;
+        }
+        $validDate = $this->isValidDate($date);
+        if ($validDate === null) {
+            return null;
+        }
+
+        $now = $this->now();
+        if ($validDate > $now->format('Y-m-d')) {
+            return null;
+        }
+
+        $isAdmin = self::isAdmin($user);
+        $sql = "
+            WITH target_day AS (
+                SELECT :target_date::date AS dt
+            )
+            SELECT s.id, s.day_of_week, s.start_time, s.end_time, s.semester::text AS semester,
+                   s.room_id, rm.name AS room_name, rm.building, rm.capacity,
+                   co.name AS course, co.kode_mk,
+                   l.name AS lecturer,
+                   sc.name AS class_name
+            FROM target_day td
+            JOIN schedules s       ON s.id = :schedule_id::uuid
+            JOIN rooms rm          ON rm.id = s.room_id
+            JOIN courses co        ON co.id = s.course_id
+            JOIN lecturers l       ON l.id  = s.lecturer_id
+            JOIN student_class sc  ON sc.id = s.student_class_id
+            JOIN academic_years ay ON ay.id = sc.academic_year_id
+            WHERE ay.is_active = TRUE
+              AND s.day_of_week = EXTRACT(ISODOW FROM td.dt)::int
+              AND (s.semester IS NULL OR LOWER(s.semester::text) = fn_semester_of_date(td.dt))
+              AND (td.dt + s.start_time) <= fn_now_wib()
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM schedule_exceptions se
+                  WHERE se.schedule_id = s.id
+                    AND se.date = td.dt
+                    AND se.type::text IN ('cancelled', 'rescheduled')
+              )
+        ";
+        if (!$isAdmin) {
+            $sql .= " AND s.student_class_id = :class_id::uuid";
+        }
+
+        $stmt = $this->conn->prepare($sql);
+        $params = [
+            ':schedule_id' => $scheduleId,
+            ':target_date' => $validDate,
+        ];
+        if (!$isAdmin) {
+            $params[':class_id'] = $user['class_id'];
+        }
+        $stmt->execute($params);
+        $s = $stmt->fetch(PDO::FETCH_ASSOC);
+        if (!$s) {
+            return null;
+        }
+
+        $rpStmt = $this->conn->prepare("SELECT 1 FROM reports WHERE schedule_id = :sid::uuid AND report_date = :d::date LIMIT 1");
+        $rpStmt->execute([':sid' => $s['id'], ':d' => $validDate]);
+        $isReported = (bool) $rpStmt->fetchColumn();
+
+        $nextDate = (new DateTime($validDate))->modify('+1 day')->format('Y-m-d');
+        $logStmt = $this->conn->prepare(
+            "SELECT to_char(end_time, 'HH24:MI') AS dismissed_at
+             FROM occupancy_logs
+             WHERE schedule_id = :sid::uuid
+               AND start_time >= :d_start
+               AND start_time < :d_next
+               AND end_time IS NOT NULL
+             ORDER BY start_time DESC
+             LIMIT 1"
+        );
+        $logStmt->execute([
+            ':sid' => $s['id'],
+            ':d_start' => $validDate . ' 00:00:00',
+            ':d_next' => $nextDate . ' 00:00:00',
+        ]);
+        $dismissedAt = $logStmt->fetchColumn();
+
+        [$inProgress, $ended] = $this->timeState($validDate, $s['start_time'], $s['end_time'], $now);
+
+        return [
+            'key' => 's:' . $s['id'] . ':' . $validDate,
+            'schedule_id' => $s['id'],
+            'date' => $validDate,
+            'start' => substr($s['start_time'], 0, 5),
+            'end' => substr($s['end_time'], 0, 5),
+            'start_full' => $s['start_time'],
+            'end_full' => $s['end_time'],
+            'room_id' => $s['room_id'],
+            'room' => $s['room_name'],
+            'building' => $s['building'],
+            'capacity' => (int) $s['capacity'],
+            'title' => $s['course'],
+            'code' => $s['kode_mk'],
+            'lecturer' => $s['lecturer'],
+            'class' => $s['class_name'],
+            'in_progress' => $inProgress,
+            'ended' => $ended,
+            'reported' => $isReported,
+            'dismissed_at' => $dismissedAt !== false ? $dismissedAt : null,
+        ];
+    }
+
+    // Dipakai controller: memastikan sesi yang dikirim form memang diizinkan untuk user ini
+    public function findSession(array $user, string $key, ?string $reportDate = null): ?array
+    {
+        $key = trim($key);
+        if (preg_match('/^s:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}):(\d{4}-\d{2}-\d{2})$/i', $key, $m)) {
+            if ($reportDate !== null && trim($reportDate) !== '' && trim($reportDate) !== $m[2]) {
+                return null;
+            }
+            return $this->findSessionByScheduleAndDate($user, $m[1], $m[2]);
+        }
+
         foreach ($this->buildSessions($user) as $s) {
             if ($s['key'] === $key) {
                 return $s;
@@ -167,7 +309,7 @@ class Report
              FROM schedule_exceptions
              WHERE schedule_id IN ($in)
                AND date BETWEEN ? AND ?
-               AND type::text IN ('cancelled', 'moved')"
+               AND type::text IN ('cancelled', 'rescheduled')"
         );
         $stmt->execute(array_merge($ids, [$from, $to]));
         $cancelled = [];
@@ -186,6 +328,24 @@ class Report
         $reported = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $reported[$r['schedule_id'] . '|' . $r['report_date']] = true;
+        }
+
+        // Sesi yang sudah dikonfirmasi bubar (occupancy_logs)
+        $nextTo = (new DateTime($to))->modify('+1 day')->format('Y-m-d');
+        $stmt = $this->conn->prepare(
+            "SELECT schedule_id,
+                    to_char(start_time, 'YYYY-MM-DD') AS log_date,
+                    to_char(end_time, 'HH24:MI') AS dismissed_at
+             FROM occupancy_logs
+             WHERE schedule_id IN ($in)
+               AND start_time >= ?
+               AND start_time < ?
+               AND end_time IS NOT NULL"
+        );
+        $stmt->execute(array_merge($ids, [$from . ' 00:00:00', $nextTo . ' 00:00:00']));
+        $dismissed = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $dismissed[$r['schedule_id'] . '|' . $r['log_date']] = $r['dismissed_at'];
         }
 
         $nowTime = $now->format('H:i:s');
@@ -231,6 +391,7 @@ class Report
                     'in_progress' => $inProgress,
                     'ended' => $ended,
                     'reported' => isset($reported[$s['id'] . '|' . $date]),
+                    'dismissed_at' => $dismissed[$s['id'] . '|' . $date] ?? null,
                 ];
             }
         }
@@ -305,14 +466,12 @@ class Report
                 throw new DomainException('Sesi ini sudah dilaporkan.');
             }
 
-            // Waktu siswa bubar: waktu tombol Bubar jika ada, jika tidak jam selesai jadwal
-            $log = $this->findLog($session);
-            if ($log && $log['end_time'] !== null) {
-                $studentLeaving = substr($log['end_time'], 11, 8);
-            } elseif ($session['ended']) {
+            $studentLeaving = trim((string) ($d['student_leaving'] ?? ''));
+            if (strlen($studentLeaving) === 5) {
+                $studentLeaving .= ':00';
+            }
+            if ($studentLeaving === '') {
                 $studentLeaving = $session['end_full'];
-            } else {
-                $studentLeaving = null;
             }
 
             $stmt = $this->conn->prepare(
@@ -337,10 +496,14 @@ class Report
                 ':lecturer_attendance' => $d['lecturer_attendance'],
             ]);
 
-            // Sesi yang sudah berakhir tanpa log (tidak ada yang menekan Bubar): catat log penggunaan
-            // sesuai jam jadwal agar riwayat penggunaan ruangan lengkap.
-            if ($session['ended'] && $log === null) {
-                $this->insertLog($session, $user['id'], $session['date'] . ' ' . $session['end_full']);
+            // Sinkronkan occupancy_logs.end_time dengan student_leaving agar kartu/detail konsisten
+            $endTs = $session['date'] . ' ' . $studentLeaving;
+            $log = $this->findLog($session);
+            if ($log) {
+                $stmt = $this->conn->prepare("UPDATE occupancy_logs SET end_time = :t WHERE id = :id");
+                $stmt->execute([':t' => $endTs, ':id' => $log['id']]);
+            } else {
+                $this->insertLog($session, $user['id'], $endTs);
             }
 
             $this->conn->commit();
