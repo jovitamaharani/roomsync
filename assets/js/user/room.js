@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       sessions.forEach(function (session) {
         const state = isToday
-          ? ((session.is_reported || now.time >= session.end) ? 'done' : (now.time >= session.start ? 'live' : 'next'))
+          ? ((session.is_done || now.time >= session.end) ? 'done' : (now.time >= session.start ? 'live' : 'next'))
           : (session.type === 'booking' ? 'booked' : 'scheduled');
         const row = el('div', 'timeline-item' + (state === 'live' ? ' active-now' : '') + (state === 'done' ? ' opacity-75' : ''));
         row.appendChild(el('span', 'timeline-time', session.start + ' - ' + session.end));
