@@ -14,13 +14,13 @@ class ActivityControlController
 
     public function __construct()
     {
-        Auth::requireLogin();
+        Auth::requireRole(['Admin', 'Ketua Kelas']);
         $db = (new Database())->getConnection();
         $this->reportModel = new Report($db);
     }
 
     // Kembali ke halaman form dengan pesan; isian lama disimpan agar tidak perlu mengetik ulang
-    private function back($type = null, $message = null, array $old = [])
+    private function back($type = null, $message = null, array $old = [], string $targetScheduleId = '', string $targetDate = '')
     {
         if ($type && $message) {
             $_SESSION['flash'] = ['type' => $type, 'message' => $message];
@@ -29,7 +29,11 @@ class ActivityControlController
             unset($old['csrf_token']);
             $_SESSION['activity_old'] = $old;
         }
-        header("Location: " . self::BACK_URL);
+        $url = self::BACK_URL;
+        if ($type === 'error' && $targetScheduleId !== '' && $targetDate !== '') {
+            $url .= '&schedule_id=' . urlencode($targetScheduleId) . '&date=' . urlencode($targetDate);
+        }
+        header("Location: " . $url);
         exit;
     }
 
@@ -63,11 +67,12 @@ class ActivityControlController
             'lecturer_attendance' => $_POST['lecturer_attendance'] ?? '',
             'lecturer_enter'      => trim($_POST['lecturer_enter'] ?? ''),
             'lecturer_leave'      => trim($_POST['lecturer_leave'] ?? ''),
+            'student_leaving'     => trim($_POST['student_leaving'] ?? ''),
         ];
     }
 
     // Memeriksa FORMAT dan nilai yang diizinkan; hak akses sesi sudah dicek lewat findSession()
-    private function validate(array $d)
+    private function validate(array $d, array $session)
     {
         $typeIds = array_map('strtolower', array_column($this->reportModel->getActivityTypes(), 'id'));
         if (!$this->isUuid($d['activity_type_id']) || !in_array(strtolower($d['activity_type_id']), $typeIds, true)) {
@@ -87,6 +92,15 @@ class ActivityControlController
             return "Jam keluar dosen harus setelah jam masuk.";
         }
 
+        if (!$this->validTime($d['student_leaving'])) {
+            return "Format jam selesai kelas (mahasiswa keluar) tidak valid.";
+        }
+        $schedStart = substr((string) ($session['start_full'] ?? ''), 0, 5);
+        $schedEnd = substr((string) ($session['end_full'] ?? ''), 0, 5);
+        if ($d['student_leaving'] <= $schedStart || $d['student_leaving'] > $schedEnd) {
+            return "Jam selesai kelas harus di antara {$schedStart} (eksklusif) hingga {$schedEnd} WIB.";
+        }
+
         if ($d['description'] === '') {
             return "Materi perkuliahan dan catatan jurnal wajib diisi.";
         }
@@ -102,30 +116,52 @@ class ActivityControlController
         $this->requirePost();
         $user = Auth::user();
 
-        $session = $this->reportModel->findSession($user, $_POST['session'] ?? '');
+        $reportDate = trim((string) ($_POST['report_date'] ?? ''));
+        $targetScheduleId = trim((string) ($_POST['target_schedule_id'] ?? ''));
+        $targetDate = trim((string) ($_POST['target_date'] ?? ''));
+
+        if ($reportDate !== '') {
+            $validDate = $this->reportModel->isValidDate($reportDate);
+            $todayWib = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m-d');
+            if ($validDate === null || $validDate > $todayWib) {
+                $this->back('error', 'Tanggal laporan tidak valid atau tidak boleh di masa depan.', $_POST, $targetScheduleId, $targetDate);
+            }
+            $reportDate = $validDate;
+        }
+
+        $sessionKey = trim((string) ($_POST['session'] ?? ''));
+        if ($sessionKey === '') {
+            $fallbackScheduleId = trim((string) ($_POST['schedule_id'] ?? ''));
+            if ($fallbackScheduleId !== '' && $reportDate !== '') {
+                $sessionKey = 's:' . $fallbackScheduleId . ':' . $reportDate;
+            }
+        }
+
+        $session = $this->reportModel->findSession($user, $sessionKey, $reportDate !== '' ? $reportDate : null);
         if (!$session) {
-            $this->back('error', 'Sesi tidak ditemukan atau Anda tidak berhak melaporkannya.');
+            $this->back('error', 'Sesi tidak ditemukan, belum dimulai, atau Anda tidak berhak melaporkannya.', $_POST, $targetScheduleId, $targetDate);
         }
 
         $data = $this->collect();
-        if ($error = $this->validate($data)) {
-            $this->back('error', $error, $_POST);
+        if ($error = $this->validate($data, $session)) {
+            $this->back('error', $error, $_POST, $targetScheduleId, $targetDate);
         }
 
         try {
             $this->reportModel->saveReport($session, $user, $data);
             $this->back('success', 'Laporan berhasil disimpan.');
         } catch (DomainException $e) {
-            $this->back('error', $e->getMessage(), $_POST);
+            $this->back('error', $e->getMessage(), $_POST, $targetScheduleId, $targetDate);
         } catch (PDOException $e) {
             $messages = [
                 '23505' => 'Sesi ini sudah dilaporkan.',
                 '23503' => 'Data terkait (jadwal atau jenis aktivitas) tidak ditemukan.',
                 '23514' => 'Data melanggar aturan database (cek kehadiran dan jam).',
                 '22P02' => 'Format data tidak valid.',
+                'RO012' => 'Log penggunaan sesi tidak dapat diperbarui.',
             ];
             if (isset($messages[$e->getCode()])) {
-                $this->back('error', $messages[$e->getCode()], $_POST);
+                $this->back('error', $messages[$e->getCode()], $_POST, $targetScheduleId, $targetDate);
             }
             throw $e;
         }
@@ -137,14 +173,24 @@ class ActivityControlController
         $this->requirePost();
         $user = Auth::user();
 
-        $session = $this->reportModel->findSession($user, $_POST['session'] ?? '');
+        $reportDate = trim((string) ($_POST['report_date'] ?? ''));
+        $sessionKey = trim((string) ($_POST['session'] ?? ''));
+        if ($sessionKey === '') {
+            $fallbackScheduleId = trim((string) ($_POST['schedule_id'] ?? ''));
+            if ($fallbackScheduleId !== '' && $reportDate !== '') {
+                $sessionKey = 's:' . $fallbackScheduleId . ':' . $reportDate;
+            }
+        }
+        $session = $this->reportModel->findSession($user, $sessionKey, $reportDate !== '' ? $reportDate : null);
         if (!$session) {
             $this->back('error', 'Sesi tidak ditemukan atau Anda tidak berhak mengonfirmasinya.');
         }
 
         try {
             $time = $this->reportModel->dismiss($session, $user);
-            $this->back('success', "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong. Jangan lupa mengisi jurnal laporan.", $_POST);
+            $old = $_POST;
+            $old['student_leaving'] = $time;
+            $this->back('success', "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong. Jangan lupa mengisi jurnal laporan.", $old);
         } catch (DomainException $e) {
             $this->back('error', $e->getMessage(), $_POST);
         }
