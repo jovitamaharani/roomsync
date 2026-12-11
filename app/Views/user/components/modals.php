@@ -2,10 +2,16 @@
 $bkUser = $user ?? (class_exists('Auth') ? Auth::user() : ($_SESSION['user'] ?? null));
 $bkName = (string) ($bkUser['name'] ?? '');
 $bkNim = (string) ($bkUser['nim'] ?? '');
-$bkCsrf = (string) ($csrfToken ?? '');
+$bkCsrf = (string) (!empty($csrfToken)
+  ? $csrfToken
+  : (($bkUser && class_exists('Auth') && method_exists('Auth', 'csrfToken')) ? Auth::csrfToken() : ''));
 $bkFlash = $_SESSION['flash'] ?? [];
 $bkReopen = (($bkFlash['target'] ?? '') === 'booking' && is_array($bkFlash['old'] ?? null)) ? $bkFlash['old'] : null;
-$bkConfig = ['today' => date('Y-m-d'), 'reopen' => $bkReopen];
+$bkNowWib = new DateTime('now', new DateTimeZone('Asia/Jakarta'));
+$bkToday = $bkNowWib->format('Y-m-d');
+$bkTomorrow = (clone $bkNowWib)->modify('+1 day')->format('Y-m-d');
+$bkDefaultDate = $bkNowWib->format('H:i') >= '17:20' ? $bkTomorrow : $bkToday;
+$bkConfig = ['today' => $bkToday, 'tomorrow' => $bkTomorrow, 'defaultDate' => $bkDefaultDate, 'reopen' => $bkReopen];
 // Halaman asal (untuk kembali ke halaman yang sama setelah simpan/gagal)
 $bkUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
 $bkPos = strpos($bkUri, 'index.php?');
@@ -96,6 +102,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
   </div>
 </div>
 
+<?php if ($bkUser): ?>
 <!-- ================= MODAL 2: FORM BOOKING RUANGAN (TAMBAH & EDIT) ================= -->
 <style>
   #bookingModal .select2-container {
@@ -193,8 +200,8 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
 
           <div class="mb-3">
             <label class="form-label" for="bookingDate">Tanggal Peminjaman</label>
-            <input type="date" id="bookingDate" name="date" class="form-control" min="<?= date('Y-m-d') ?>"
-              value="<?= date('Y-m-d') ?>" required>
+            <input type="date" id="bookingDate" name="date" class="form-control" min="<?= $bkH($bkToday) ?>"
+              value="<?= $bkH($bkToday) ?>" required>
           </div>
 
           <div class="row g-3 mb-3">
@@ -322,6 +329,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
       request: 0,
       pending: null,
       isEdit: false,
+      autoFallbackTried: false,
       activeRoom: { id: '', name: '' },
       reopen: (cfg && cfg.reopen && cfg.reopen.room_id) ? cfg.reopen : null
     };
@@ -376,8 +384,21 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
     }
 
     function usable(slot) { return slot.is_free && !slot.is_past; }
-    function reason(slot) { return !slot.is_free ? 'terpakai' : 'sudah lewat'; }
+    function reason(slot) { return slot.is_past ? 'sudah lewat' : 'terpakai'; }
     function timeClean(val) { return (val || '').trim().substring(0, 5); }
+    function hasActiveFilterDate() {
+      var filterDateEl = document.getElementById('filterTanggal');
+      var val = filterDateEl ? (filterDateEl.value || '').trim() : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(val);
+    }
+    function getInitialBookingDate() {
+      var filterDateEl = document.getElementById('filterTanggal');
+      var val = filterDateEl ? (filterDateEl.value || '').trim() : '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(val) && (!cfg.today || val >= cfg.today)) {
+        return val;
+      }
+      return cfg.defaultDate || cfg.today || '';
+    }
 
     // Slot milik booking yang sedang diedit tetap diizinkan
     function isOwnSlot(slot) {
@@ -407,7 +428,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
     }
 
     function resetFields() {
-      f.date.value = cfg.today || '';
+      f.date.value = cfg.defaultDate || cfg.today || '';
       f.purpose.value = '';
       f.start.innerHTML = '<option value="">Pilih jam mulai</option>';
       f.end.innerHTML = '<option value="">Pilih jam selesai</option>';
@@ -416,6 +437,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
       f.submit.disabled = true;
       state.slots = [];
       state.pending = null;
+      state.autoFallbackTried = false;
       syncSelect2();
     }
 
@@ -567,6 +589,23 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
           if (request !== state.request) return;
           if (!Array.isArray(data)) throw new Error('format');
           state.slots = data;
+          if (!state.isEdit
+            && !state.autoFallbackTried
+            && !hasActiveFilterDate()
+            && f.date.value === cfg.today
+            && cfg.tomorrow
+            && state.slots.length > 0
+            && !state.slots.some(usable)) {
+            state.autoFallbackTried = true;
+            f.date.value = cfg.tomorrow;
+            loadSlots(function () {
+              if (!f.start.value) {
+                setNotice('info', 'Seluruh sesi hari ini penuh atau sudah lewat, dialihkan ke tanggal besok.');
+              }
+              if (typeof callback === 'function') callback();
+            });
+            return;
+          }
           renderStart();
           applyPending();
           renderEnd();
@@ -585,6 +624,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
 
     f.date.addEventListener('change', function () {
       if (!state.isEdit) state.pending = null;
+      state.autoFallbackTried = true;
       f.start.value = '';
       f.end.value = '';
       syncSelect2();
@@ -669,6 +709,7 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
       // 2. MODE TAMBAH
       setModalMode('add');
       resetFields();
+      f.date.value = getInitialBookingDate();
 
       var roomInfo = getRoomInfo(btn);
       if (roomInfo.id) {
@@ -686,18 +727,20 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
 
     // Tombol Booking dari Modal Detail
     window.app = window.app || {};
+    window.app.openBookingModalForRoom = function (roomId, roomName) {
+      if (roomId) {
+        state.activeRoom = { id: String(roomId), name: String(roomName || '') };
+      }
+      if (window.bootstrap) {
+        bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      }
+    };
     window.app.openBookingModalFromCurrentRoom = function () {
       if (roomDetailModalEl && window.bootstrap) {
         var detailInstance = bootstrap.Modal.getInstance(roomDetailModalEl);
         if (detailInstance) detailInstance.hide();
       }
-      setModalMode('add');
-      resetFields();
-      if (state.activeRoom.id) {
-        fillRoom(state.activeRoom.id, state.activeRoom.name);
-        loadSlots();
-      }
-      bootstrap.Modal.getOrCreateInstance(modalEl).show();
+      window.app.openBookingModalForRoom(state.activeRoom.id, state.activeRoom.name);
     };
 
     // Handler Modal Hapus
@@ -732,6 +775,14 @@ $bkH = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8
     }
   });
 </script>
+<?php else: ?>
+<script>
+  window.app = window.app || {};
+  window.app.openBookingModalFromCurrentRoom = window.app.openBookingModalForRoom = function () {
+    window.location.href = 'index.php?controller=auth&action=login';
+  };
+</script>
+<?php endif; ?>
 
 <!-- ================= MODAL 3: QR CODE SCANNER SIMULATOR ================= -->
 <div class="modal fade" id="qrScannerModal" tabindex="-1" aria-labelledby="qrScannerModalTitle" aria-hidden="true">

@@ -1799,6 +1799,10 @@ img {
   color: var(--red)
 }
 
+.room-status-badge.sebagian {
+  color: #b45309
+}
+
 .status-dot {
   height: 8px;
   width: 8px;
@@ -2234,6 +2238,12 @@ img {
   background: #f0fdf4 !important;
   border: 1px solid #dcfce7 !important;
   color: #16a34a !important
+}
+
+.room-detail-status-bar.sebagian {
+  background: #fffbeb !important;
+  border: 1px solid #fde68a !important;
+  color: #b45309 !important
 }
 
 .status-indicator-huge {
@@ -4194,6 +4204,11 @@ textarea:focus {
   border: 1px solid #FCD4DA !important;
 }
 
+.card-occupancy-info.sebagian {
+  background: #FFFBEB !important;
+  border: 1px solid #FDE68A !important;
+}
+
 .card-occupancy-info .occupancy-title {
   font-weight: 700 !important;
   font-size: 10.5px !important;
@@ -4219,12 +4234,33 @@ textarea:focus {
   background: #DC2626 !important;
 }
 
+.card-status-dot.amber {
+  background: #D97706 !important;
+}
+
 .card-occupancy-info.kosong .occupancy-title {
   color: #16A34A !important;
 }
 
 .card-occupancy-info.terpakai .occupancy-title {
   color: #DC2626 !important;
+}
+
+.card-occupancy-info.sebagian .occupancy-title {
+  color: #B45309 !important;
+}
+
+.slot-free-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
 }
 
 .card-occupancy-info .occupancy-detail-sub {
@@ -4401,6 +4437,43 @@ textarea:focus {
   font-size: 11.5px !important;
   color: #1E293B !important;
   background: #ffffff !important;
+}
+
+.log-filter-card .select2-container {
+  width: 100% !important;
+}
+
+.log-filter-card .select2-container--bootstrap-5 .select2-selection--single {
+  height: 33px !important;
+  min-height: 33px !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 6px !important;
+  padding: 0 28px 0 9px !important;
+  font-size: 11.5px !important;
+  color: #1E293B !important;
+  background-color: #ffffff !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.log-filter-card .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
+  padding: 0 !important;
+  margin: 0 !important;
+  font-size: 11.5px !important;
+  line-height: 1.4 !important;
+  color: #1E293B !important;
+}
+
+.log-filter-card .select2-container--bootstrap-5 .select2-selection--single .select2-selection__placeholder {
+  font-size: 11.5px !important;
+  color: #64748B !important;
+}
+
+.log-filter-card .select2-container--bootstrap-5.select2-container--focus .select2-selection--single,
+.log-filter-card .select2-container--bootstrap-5.select2-container--open .select2-selection--single,
+.log-filter-card .form-control:focus {
+  border-color: #6484DC !important;
+  box-shadow: 0 0 0 3px rgba(49, 88, 213, 0.10) !important;
 }
 
 .schedule-table-card,
@@ -5224,4 +5297,117 @@ textarea:focus {
     pointer-events: none;
     color: #475569;
     font-size: 14px;
+}
+
+/* Activity Control disabled & select line-height polish */
+#viewActivityControl .d-none {
+  display: none !important;
+}
+
+#viewActivityControl .form-select,
+#reportMataKuliah {
+  min-height: 44px !important;
+  height: auto !important;
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
+  line-height: 1.5 !important;
+}
+
+#viewActivityControl .form-control:disabled,
+#viewActivityControl .form-select:disabled {
+  background-color: #eef2f7 !important;
+  color: #475569 !important;
+  border-color: #dce3ed !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+/* Riwayat Table Action Buttons Hover & Active States */
+#viewRiwayat .riwayat-action-btn {
+  cursor: pointer;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease;
+}
+
+#viewRiwayat .riwayat-action-btn.riwayat-btn-jurnal {
+  background-color: #f59e0b;
+  border-color: #d97706;
+  color: #1e293b;
+}
+
+#viewRiwayat .riwayat-action-btn.riwayat-btn-jurnal:hover {
+  background-color: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(217, 119, 6, 0.28);
+}
+
+#viewRiwayat .riwayat-action-btn.riwayat-btn-jurnal:active {
+  background-color: #b45309;
+  border-color: #92400e;
+  color: #ffffff;
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+#viewRiwayat .riwayat-action-btn.btn-primary:hover {
+  background-color: #1e40af;
+  border-color: #1e3a8a;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(30, 64, 175, 0.25);
+}
+
+#viewRiwayat .riwayat-action-btn.btn-primary:active {
+  background-color: #1e3a8a;
+  border-color: #172554;
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+#viewRiwayat .riwayat-action-btn.btn-success:hover {
+  background-color: #15803d;
+  border-color: #166534;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(21, 128, 61, 0.25);
+}
+
+#viewRiwayat .riwayat-action-btn.btn-success:active {
+  background-color: #166534;
+  border-color: #14532d;
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+#viewRiwayat .riwayat-action-btn.btn-outline-primary:hover {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(37, 99, 235, 0.22);
+}
+
+#viewRiwayat .riwayat-action-btn.btn-outline-primary:active {
+  background-color: #1d4ed8;
+  border-color: #1d4ed8;
+  color: #ffffff;
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+#viewRiwayat .riwayat-action-btn.btn-outline-danger:hover {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(220, 38, 38, 0.22);
+}
+
+#viewRiwayat .riwayat-action-btn.btn-outline-danger:active {
+  background-color: #b91c1c;
+  border-color: #b91c1c;
+  color: #ffffff;
+  transform: translateY(0);
+  box-shadow: none;
 }

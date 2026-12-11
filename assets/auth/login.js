@@ -2,15 +2,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const button = document.querySelector('.toggle-login-password');
     const input = document.getElementById('password');
-
-    if (!button || !input) return;
-
-    const icon = button.querySelector('.password-eye-icon');
-
-    if (!icon) return;
+    const icon = button ? button.querySelector('.password-eye-icon') : null;
 
     // GANTI IKON SESUAI KONDISI PASSWORD
     function updatePasswordIcon(isVisible) {
+        if (!icon) return;
         if (isVisible) {
             icon.innerHTML = '<i class="bi bi-eye"></i>';
         } else {
@@ -32,18 +28,56 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     // KLIK TOMBOL MATA
-    button.addEventListener('click', function () {
-        const isVisible = input.type === 'password';
+    if (button && input && icon) {
+        button.addEventListener('click', function () {
+            const isVisible = input.type === 'password';
 
-        input.type = isVisible ? 'text' : 'password';
+            input.type = isVisible ? 'text' : 'password';
 
-        updatePasswordIcon(isVisible);
+            updatePasswordIcon(isVisible);
 
-        button.setAttribute('aria-pressed', String(isVisible));
-        button.setAttribute(
-            'aria-label',
-            isVisible ? 'Sembunyikan password' : 'Tampilkan password'
-        );
-    });
+            button.setAttribute('aria-pressed', String(isVisible));
+            button.setAttribute(
+                'aria-label',
+                isVisible ? 'Sembunyikan password' : 'Tampilkan password'
+            );
+        });
+    }
+
+    // LOADING STATE SAAT FORM LOGIN DISUBMIT
+    const loginForm = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('btnLoginSubmit');
+    const loginLabel = loginBtn ? loginBtn.querySelector('.btn-login-label') : null;
+    const defaultLabel = loginLabel ? loginLabel.textContent.trim() : 'Masuk';
+
+    function resetLoginButton() {
+        if (!loginBtn) return;
+        loginBtn.disabled = false;
+        loginBtn.removeAttribute('aria-busy');
+        loginBtn.classList.remove('is-loading');
+        if (loginLabel) {
+            loginLabel.textContent = defaultLabel;
+        }
+    }
+
+    if (loginForm && loginBtn) {
+        loginForm.addEventListener('submit', function (e) {
+            if (loginBtn.disabled) {
+                e.preventDefault();
+                return;
+            }
+            if (typeof loginForm.checkValidity === 'function' && !loginForm.checkValidity()) {
+                return;
+            }
+            loginBtn.disabled = true;
+            loginBtn.setAttribute('aria-busy', 'true');
+            loginBtn.classList.add('is-loading');
+            if (loginLabel) {
+                loginLabel.textContent = 'Memproses...';
+            }
+        });
+    }
+
+    window.addEventListener('pageshow', resetLoginButton);
 
 });

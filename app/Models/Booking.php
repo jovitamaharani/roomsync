@@ -62,24 +62,37 @@ class Booking
         SELECT r.id, r.name, r.building, r.floor, r.capacity
         FROM rooms r
         WHERE r.is_active = TRUE
-          -- 1. Jam Kosong: Tidak ada jadwal kuliah rutin, KECUALI jika jadwal tersebut
-          --    sudah dinyatakan kosong/dibatalkan pada tanggal ini lewat schedule_exceptions
+          -- 1. Jam Kosong: Tidak ada jadwal kuliah rutin aktif, kecuali yang dibatalkan/dipindah atau sudah dibubarkan
           AND r.id NOT IN (
-              SELECT s.room_id 
+              SELECT s.room_id
               FROM schedules s
-              WHERE s.day_of_week = :day_of_week
+              JOIN student_class sc ON sc.id = s.student_class_id
+              JOIN academic_years ay ON ay.id = sc.academic_year_id
+              WHERE ay.is_active = TRUE
+                AND LOWER(s.semester::text) = fn_semester_of_date(:date::date)
+                AND s.day_of_week = :day_of_week
                 AND (s.start_time < :end_time::time AND s.end_time > :start_time::time)
                 AND NOT EXISTS (
-                    SELECT 1 
+                    SELECT 1
                     FROM schedule_exceptions se
                     WHERE se.schedule_id = s.id
                       AND se.date = :date::date
                       AND se.type IN ('cancelled', 'rescheduled')
                 )
+                AND NOT EXISTS (
+                    SELECT 1
+                    FROM occupancy_logs ol
+                    WHERE ol.schedule_id = s.id
+                      AND ol.start_time >= :date::date::timestamp
+                      AND ol.start_time < (:date::date + 1)::timestamp
+                      AND ol.end_time IS NOT NULL
+                      AND ol.end_time <= fn_now_wib()
+                      AND ol.end_time <= (:date::date + :start_time::time)
+                )
           )
           -- 2. Tidak sedang dibooking orang lain yang terkonfirmasi
           AND r.id NOT IN (
-              SELECT b.room_id 
+              SELECT b.room_id
               FROM bookings b
               WHERE b.date = :date::date
                 AND b.status = 'confirmed'
@@ -233,5 +246,53 @@ class Booking
         $stmt->bindValue('user_id', $userId);
         $stmt->bindValue('is_admin', $isAdmin, PDO::PARAM_BOOL);
         $stmt->execute();
+    }
+
+    public function hasOccupancyLog(string $bookingId): bool
+    {
+        $stmt = $this->conn->prepare("
+            SELECT 1 FROM occupancy_logs WHERE booking_id = :booking_id::uuid LIMIT 1
+        ");
+        $stmt->execute(['booking_id' => $bookingId]);
+        return (bool) $stmt->fetchColumn();
+    }
+
+    public function findActiveOccupancyLogId(string $bookingId): ?string
+    {
+        $stmt = $this->conn->prepare("
+            SELECT id::text
+            FROM occupancy_logs
+            WHERE booking_id = :booking_id::uuid
+              AND end_time IS NULL
+            ORDER BY start_time DESC
+            LIMIT 1
+        ");
+        $stmt->execute(['booking_id' => $bookingId]);
+        $id = $stmt->fetchColumn();
+        return $id === false ? null : (string) $id;
+    }
+
+    public function startOccupancy(string $roomId, string $userId, string $bookingId): string
+    {
+        $stmt = $this->conn->prepare("
+            CALL sp_start_occupancy(:room_id::uuid, :user_id::uuid, NULL, :booking_id::uuid, NULL)
+        ");
+        $stmt->execute([
+            'room_id' => $roomId,
+            'user_id' => $userId,
+            'booking_id' => $bookingId,
+        ]);
+        return (string) $stmt->fetchColumn();
+    }
+
+    public function endOccupancy(string $logId): void
+    {
+        $stmt = $this->conn->prepare("CALL sp_end_occupancy(:log_id::uuid)");
+        $stmt->execute(['log_id' => $logId]);
+    }
+
+    public function syncExpired(): void
+    {
+        $this->conn->exec("CALL sp_sync_expired_bookings()");
     }
 }

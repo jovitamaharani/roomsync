@@ -12,7 +12,24 @@ class BookingController
 
     public function __construct()
     {
-        Auth::requireRole(['Mahasiswa', 'Organisasi', 'Admin', 'Ketua Kelas']);
+        $action = $_GET['action'] ?? 'index';
+        if (in_array($action, ['slots', 'availableRooms'], true)) {
+            if (!Auth::check()) {
+                http_response_code(401);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['error' => 'Silakan login terlebih dahulu.']);
+                exit;
+            }
+            $role = strtolower((string) ($_SESSION['user']['role'] ?? ''));
+            if (!in_array($role, ['organisasi', 'admin', 'ketua kelas'], true)) {
+                http_response_code(403);
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(['error' => 'Anda tidak memiliki akses ke endpoint ini.']);
+                exit;
+            }
+        } else {
+            Auth::requireRole(['Organisasi', 'Admin', 'Ketua Kelas']);
+        }
         $this->user = Auth::user();
 
         $database = new Database();
@@ -46,6 +63,9 @@ class BookingController
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             $this->redirect();
         }
+        if (!Auth::verifyCsrf($_POST['csrf_token'] ?? '')) {
+            $this->redirect('error', 'Sesi form tidak valid, silakan muat ulang halaman.');
+        }
     }
 
     private function readInput()
@@ -74,7 +94,7 @@ class BookingController
         if ($end <= $start) {
             return 'Jam selesai harus lebih besar dari jam mulai.';
         }
-        if ($start < time()) {
+        if ($start + 600 < time()) {
             return 'Waktu booking yang dipilih sudah lewat.';
         }
         return null;
@@ -92,8 +112,12 @@ class BookingController
             'RB011' => 'Anda tidak berhak membatalkan booking ini.',
             'RB012' => 'Booking ini sudah dibatalkan sebelumnya.',
             'RB013' => 'Booking sudah selesai atau terlewat sehingga tidak bisa dibatalkan.',
+            'RO001' => 'Ruangan tidak ditemukan atau sedang nonaktif.',
+            'RO002' => 'Ruangan masih dipakai oleh sesi sebelumnya yang belum selesai.',
+            'RO003' => 'Sesi pemakaian tidak ditemukan atau sudah diakhiri.',
             '22P02' => 'Data tidak valid. Pilih ruangan dari daftar yang tersedia.',
             '23503' => 'Jam booking harus sesuai jam kuliah (jam ke-1 sampai ke-12).',
+            '23505' => 'Ruangan masih memiliki sesi penggunaan yang aktif.',
             default => null,
         };
         if ($message === null) {
@@ -121,6 +145,30 @@ class BookingController
         }
         if (($booking['status'] ?? '') !== 'confirmed') {
             $this->redirect('error', 'Booking ini sudah tidak dapat diubah.');
+        }
+        return $booking;
+    }
+
+    private function isAdmin(): bool
+    {
+        return strtolower(trim((string) ($this->user['role'] ?? ''))) === 'admin';
+    }
+
+    private function findManageableBooking(string $id, string $actionLabel): array
+    {
+        $booking = null;
+        if ($id !== '') {
+            try {
+                $booking = $this->bookingModel->getById($id);
+            } catch (PDOException $e) {
+                $booking = null;
+            }
+        }
+        if (!$booking) {
+            $this->redirect('error', 'Data booking tidak ditemukan.', 'riwayat');
+        }
+        if ((string) $booking['user_id'] !== (string) $this->user['id'] && !$this->isAdmin()) {
+            $this->redirect('error', "Anda tidak berhak melakukan {$actionLabel} pada booking ini.", 'riwayat');
         }
         return $booking;
     }
@@ -237,6 +285,9 @@ class BookingController
         $in = $this->readInput();
 
         $this->findOwnConfirmed($id);
+        if ($this->bookingModel->hasOccupancyLog($id)) {
+            $this->redirect('error', 'Booking yang sudah check-in tidak dapat diubah.', 'riwayat');
+        }
 
         $error = $this->validateInput($in);
         if ($error) {
@@ -278,10 +329,70 @@ class BookingController
         }
 
         try {
-            $this->bookingModel->cancel($bookingId, $this->user['id'], false);
+            if ($this->bookingModel->hasOccupancyLog($bookingId)) {
+                $this->redirect('error', 'Booking yang sudah check-in tidak dapat dibatalkan. Gunakan tombol Selesai Pakai.', 'riwayat');
+            }
+            $this->bookingModel->cancel($bookingId, $this->user['id'], $this->isAdmin());
             $this->redirect('success', 'Booking berhasil dibatalkan.');
         } catch (PDOException $e) {
             $this->redirect('error', $this->dbError($e));
+        }
+    }
+
+    public function checkIn()
+    {
+        $this->requirePost();
+
+        $bookingId = trim($_POST['booking_id'] ?? '');
+        $booking = $this->findManageableBooking($bookingId, 'check-in');
+
+        if (($booking['status'] ?? '') !== 'confirmed') {
+            $this->redirect('error', 'Hanya booking berstatus terkonfirmasi yang dapat check-in.', 'riwayat');
+        }
+
+        try {
+            if ($this->bookingModel->hasOccupancyLog($bookingId)) {
+                $this->redirect('error', 'Booking ini sudah melakukan check-in sebelumnya.', 'riwayat');
+            }
+
+            $nowTs = time();
+            $startTs = strtotime($booking['date'] . ' ' . $booking['start_time']);
+            $endTs = strtotime($booking['date'] . ' ' . $booking['end_time']);
+            if ($startTs === false || $endTs === false) {
+                $this->redirect('error', 'Jadwal peminjaman tidak valid.', 'riwayat');
+            }
+            if ($nowTs < ($startTs - 600)) {
+                $this->redirect('error', 'Konfirmasi hadir baru tersedia 10 menit sebelum jam mulai.', 'riwayat');
+            }
+            if ($nowTs >= $endTs) {
+                $this->redirect('error', 'Waktu peminjaman sudah berakhir.', 'riwayat');
+            }
+
+            $this->bookingModel->syncExpired();
+            $this->bookingModel->startOccupancy($booking['room_id'], $booking['user_id'], $bookingId);
+            $this->redirect('success', 'Konfirmasi hadir berhasil. Ruangan sekarang berstatus Sedang Digunakan.', 'riwayat');
+        } catch (PDOException $e) {
+            $this->redirect('error', $this->dbError($e), 'riwayat');
+        }
+    }
+
+    public function checkOut()
+    {
+        $this->requirePost();
+
+        $bookingId = trim($_POST['booking_id'] ?? '');
+        $this->findManageableBooking($bookingId, 'selesai pakai');
+
+        try {
+            $logId = $this->bookingModel->findActiveOccupancyLogId($bookingId);
+            if (!$logId) {
+                $this->redirect('error', 'Sesi pemakaian aktif tidak ditemukan atau sudah diakhiri.', 'riwayat');
+            }
+
+            $this->bookingModel->endOccupancy($logId);
+            $this->redirect('success', 'Peminjaman selesai. Ruangan kini tersedia kembali.', 'riwayat');
+        } catch (PDOException $e) {
+            $this->redirect('error', $this->dbError($e), 'riwayat');
         }
     }
 

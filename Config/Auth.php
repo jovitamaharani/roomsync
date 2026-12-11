@@ -32,7 +32,7 @@ class Auth
             'photo' => $user['photo_path'] ?? null,
             'role_id' => $user['role_id'],
             'role' => $user['role_name'],
-            'class_id' => $user['class_id'],
+            'class_id' => $user['class_id'] ?? $user['student_class_id'] ?? null,
         ];
     }
 
