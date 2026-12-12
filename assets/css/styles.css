@@ -5411,3 +5411,65 @@ textarea:focus {
   transform: translateY(0);
   box-shadow: none;
 }
+
+/* Reset button - Ruang Kelas dan Riwayat */
+.room-reset-grid,
+.log-reset-grid {
+    display: grid !important;
+    gap: 14px !important;
+    align-items: end !important;
+}
+
+.room-reset-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) 60px !important;
+}
+
+.log-reset-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 60px !important;
+}
+
+/* Ukuran tombol reset */
+.room-reset-grid .schedule-reset-btn,
+.log-reset-grid .schedule-reset-btn {
+    height: 33px !important;
+    min-height: 33px !important;
+    max-height: 33px !important;
+    box-sizing: border-box !important;
+    padding: 0 !important;
+    align-self: end !important;
+    line-height: 1 !important;
+}
+
+.room-reset-grid .schedule-reset-btn:hover,
+.log-reset-grid .schedule-reset-btn:hover {
+    background: #F1F5F9;
+    border-color: #0A255C;
+}
+
+.room-reset-grid .schedule-reset-btn svg,
+.log-reset-grid .schedule-reset-btn svg {
+    width: 25px;
+    height: 25px;
+}
+
+/* Tampilan tablet */
+@media (max-width: 900px) {
+    .room-reset-grid,
+    .log-reset-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) 60px !important;
+    }
+}
+
+/* Tampilan HP */
+@media (max-width: 576px) {
+    .room-reset-grid,
+    .log-reset-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+
+    .room-reset-grid .schedule-reset-btn,
+    .log-reset-grid .schedule-reset-btn {
+        grid-column: 2;
+        justify-self: end;
+    }
+}

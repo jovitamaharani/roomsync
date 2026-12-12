@@ -65,9 +65,8 @@ $currentUserClassId = (string) ($user['class_id'] ?? '');
             </svg>
             <h3 class="mb-0">Filter dan Penyaringan Riwayat</h3>
           </div>
-          <button type="button" id="btnResetFilter" class="btn btn-sm btn-outline-secondary">Reset</button>
         </div>
-        <div class="filter-inputs-grid log-grid-3col">
+        <div class="filter-inputs-grid log-grid-3col log-reset-grid">
           <div class="filter-group">
             <label for="logSearchKeyword">Cari Kata Kunci</label>
             <input type="text" id="logSearchKeyword" class="form-control"
@@ -93,6 +92,15 @@ $currentUserClassId = (string) ($user['class_id'] ?? '');
               <?php endforeach; ?>
             </select>
           </div>
+
+          <button type="button" id="btnResetFilter" class="schedule-reset-btn" title="Reset filter"
+            aria-label="Reset filter">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
         </div>
       </div>
 
@@ -226,7 +234,8 @@ $currentUserClassId = (string) ($user['class_id'] ?? '');
                             </form>
                           <?php endif; ?>
                           <?php if ($canEditBooking): ?>
-                            <button type="button" class="btn btn-sm btn-outline-primary py-0 px-2 text-nowrap btn-edit-booking riwayat-action-btn"
+                            <button type="button"
+                              class="btn btn-sm btn-outline-primary py-0 px-2 text-nowrap btn-edit-booking riwayat-action-btn"
                               style="font-size: 0.75rem; line-height: 1.5;" data-bs-toggle="modal"
                               data-bs-target="#bookingModal" data-id="<?= $e($log['id']) ?>"
                               data-room-id="<?= $e($log['room_id'] ?? '') ?>" data-room-name="<?= $e($log['room'] ?? '') ?>"

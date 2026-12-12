@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 $pageTitle = 'Ruang Kelas - RIMORA';
 $activePage = 'rooms';
 $basePath = $basePath ?? '../';
@@ -175,12 +175,12 @@ $loginUrl = 'index.php?controller=auth&action=login';
             <i class="bi bi-search text-secondary fs-5 me-3 flex-shrink-0" aria-hidden="true"></i>
             <input type="search" id="quickSearchInput"
               class="form-control border-0 shadow-none bg-transparent p-0 fs-6 text-dark"
-              placeholder="Cari berdasarkan nama ruang, gedung, atau fasilitas..."
-              value="<?= $esc($keyword) ?>"
+              placeholder="Cari berdasarkan nama ruang, gedung, atau fasilitas..." value="<?= $esc($keyword) ?>"
               oninput="app.handleSearchInput(this.value)" autocomplete="off">
             <button type="button"
               class="btn btn-sm btn-light rounded-circle p-0 d-flex align-items-center justify-content-center flex-shrink-0 ms-2 btn-search-clear"
-              id="btnClearSearch" onclick="app.clearSearch()" style="display: <?= $keyword !== '' ? 'flex' : 'none' ?>; width: 28px; height: 28px;"
+              id="btnClearSearch" onclick="app.clearSearch()"
+              style="display: <?= $keyword !== '' ? 'flex' : 'none' ?>; width: 28px; height: 28px;"
               aria-label="Hapus pencarian">&times;</button>
           </div>
         </div>
@@ -236,10 +236,9 @@ $loginUrl = 'index.php?controller=auth&action=login';
           <div class="stat-content">
             <span class="stat-label">KOSONG</span>
             <div class="stat-number text-green" id="statAvailableRooms"><?= (int) ($stats['kosong'] ?? 0) ?></div>
-            <span class="stat-sub"
-              id="statAvailableSub"><?= $filterDate !== ''
-                ? (int) ($stats['kosong_penuh'] ?? 0) . ' Sepanjang Hari · ' . (int) ($stats['sebagian'] ?? 0) . ' Sebagian'
-                : 'Siap Digunakan' ?></span>
+            <span class="stat-sub" id="statAvailableSub"><?= $filterDate !== ''
+              ? (int) ($stats['kosong_penuh'] ?? 0) . ' Sepanjang Hari · ' . (int) ($stats['sebagian'] ?? 0) . ' Sebagian'
+              : 'Siap Digunakan' ?></span>
           </div>
         </div>
 
@@ -272,11 +271,9 @@ $loginUrl = 'index.php?controller=auth&action=login';
               class="badge rounded-pill fw-semibold <?= $filterDate !== '' ? 'bg-primary-subtle text-primary border border-primary-subtle' : 'bg-light text-secondary border' ?>"
               style="font-size: 10.5px;"><?= $esc($modeBadgeText) ?></span>
           </div>
-          <button type="button" id="btnResetFilters" class="btn btn-sm btn-outline-secondary"
-            onclick="app.resetFilters()">Reset</button>
         </div>
 
-        <div class="filter-inputs-grid">
+        <div class="filter-inputs-grid room-reset-grid">
           <div class="filter-group">
             <label for="filterStatus">Status Ruang</label>
             <select id="filterStatus" class="form-select" onchange="app.applyFilters()">
@@ -313,6 +310,15 @@ $loginUrl = 'index.php?controller=auth&action=login';
               onchange="app.handleDateChange(this.value)"
               title="Pilih tanggal untuk melihat jadwal/penggunaan pada hari tertentu. Kosongkan untuk status saat ini.">
           </div>
+
+          <button type="button" id="btnResetFilters" class="schedule-reset-btn" title="Reset filter"
+            aria-label="Reset filter" onclick="app.resetFilters()">
+            <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+          </button>
         </div>
 
         <!-- Tampilan cepat -->
@@ -339,8 +345,7 @@ $loginUrl = 'index.php?controller=auth&action=login';
         </span>
       </div>
 
-      <div class="room-cards-grid" id="roomCardsGrid"
-        data-logged-in="<?= $isLoggedIn ? '1' : '0' ?>"
+      <div class="room-cards-grid" id="roomCardsGrid" data-logged-in="<?= $isLoggedIn ? '1' : '0' ?>"
         data-login-url="<?= $esc($loginUrl) ?>">
         <?php foreach ($rooms as $r):
           $status = strtolower($r['status'] ?? 'kosong');
@@ -476,7 +481,8 @@ $loginUrl = 'index.php?controller=auth&action=login';
                       <span>Saat Aktif : Dipinjam</span>
                     </div>
                     <div class="occupancy-detail-sub">
-                      <?= $esc($r['current_purpose']) ?>      <?= !empty($r['booking_class']) ? ' • ' . $esc($r['booking_class']) : '' ?>
+                      <?= $esc($r['current_purpose']) ?>
+                      <?= !empty($r['booking_class']) ? ' • ' . $esc($r['booking_class']) : '' ?>
                     </div>
 
                   <?php else: ?>
@@ -491,7 +497,9 @@ $loginUrl = 'index.php?controller=auth&action=login';
                     <span class="card-status-dot green"></span>
                     <span>Ruangan Kosong - Siap Digunakan</span>
                   </div>
-                  <div class="occupancy-detail-sub"><?= $esc($formatRealTimeFree($r['free_from'] ?? null, $r['free_until'] ?? null, $r['next_event_type'] ?? null)) ?></div>
+                  <div class="occupancy-detail-sub">
+                    <?= $esc($formatRealTimeFree($r['free_from'] ?? null, $r['free_until'] ?? null, $r['next_event_type'] ?? null)) ?>
+                  </div>
                 <?php endif; ?>
               </div>
 
@@ -501,7 +509,7 @@ $loginUrl = 'index.php?controller=auth&action=login';
                 </a>
                 <!-- Booking Ruangan -->
                 <?php if ($isBorrowable): ?>
-                  <button type="button" class="btn-card-action"<?= $isLoggedIn ? ' data-bs-toggle="modal" data-bs-target="#bookingModal"' : '' ?>>
+                  <button type="button" class="btn-card-action" <?= $isLoggedIn ? ' data-bs-toggle="modal" data-bs-target="#bookingModal"' : '' ?>>
                     <span>Pinjam Ruangan</span><span class="btn-card-arrow">&rsaquo;</span>
                   </button>
                 <?php else: ?>
