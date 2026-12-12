@@ -80,8 +80,16 @@ include __DIR__ . '/../components/sidebar.php';
                 </div>
 
                 <div class="welcome-art">
-                    <i class="bi bi-buildings"></i>
+                    <svg width="150" height="150" viewBox="0 0 24 24" fill="none"
+                        xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path d="M3 9.5L12 3L21 9.5V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.5Z"
+                            stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M9 15C9 13.3431 10.3431 12 12 12C13.6569 12 15 13.3431 15 15"
+                            stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                    </svg>
                 </div>
+                    
+                
             </div>
 
             <div class="row g-3 mb-4" id="summaryCards"></div>

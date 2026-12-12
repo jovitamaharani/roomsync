@@ -24,7 +24,12 @@ unset($_SESSION['flash'], $_SESSION['old_email']);
                 class="brand-panel position-relative d-flex flex-column justify-content-center align-items-center text-center p-4 text-white">
                 <div class="brand-content w-100">
                     <div class="brand-icon mb-3" aria-hidden="true">
-                        <i class="bi bi-buildings"></i>
+                        <svg width="76" height="76" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M3 9.5L12 3L21 9.5V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.5Z"
+                                stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+                            <path d="M9 15C9 13.3431 10.3431 12 12 12C13.6569 12 15 13.3431 15 15" stroke="white"
+                                stroke-width="1.8" stroke-linecap="round" />
+                        </svg>
                     </div>
                     <h1 class="mb-3">RIMORA</h1>
                     <p class="mb-0">
@@ -73,7 +78,8 @@ unset($_SESSION['flash'], $_SESSION['old_email']);
                     <?php endif; ?>
 
                     <!-- FORM LOGIN UTAMA -->
-                    <form id="loginForm" class="w-100" action="index.php?controller=auth&action=authenticate" method="POST">
+                    <form id="loginForm" class="w-100" action="index.php?controller=auth&action=authenticate"
+                        method="POST">
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(Auth::csrfToken()); ?>">
 
                         <!-- EMAIL -->
