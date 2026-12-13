@@ -65,7 +65,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return node;
   };
   const dotTime = function (t) { return t ? String(t).slice(0, 5).replace(':', '.') : ''; };
-  const formatRealTimeFreeText = function (freeFrom, freeUntil, nextEventType) {
+  const formatRealTimeFreeText = (window.app = window.app || {}).formatRealTimeFreeText = function (freeFrom, freeUntil, nextEventType) {
     const nowTime = nowWib().time;
     const fromRaw = freeFrom ? String(freeFrom).slice(0, 5) : '';
     const untilRaw = freeUntil ? String(freeUntil).slice(0, 5) : '';
@@ -658,7 +658,7 @@ const formatFreeRangesText = function (ranges) {
       const titleWrap = createEl('div', 'occupancy-title');
       titleWrap.appendChild(createEl('span', 'card-status-dot green'));
       titleWrap.appendChild(createEl('span', '', 'Ruangan Kosong - Siap Digunakan'));
-      box.append(titleWrap, createEl('div', 'occupancy-detail-sub', formatRealTimeFreeText(d.free_from, d.free_until, d.next_event_type)));
+      box.append(titleWrap, createEl('div', 'occupancy-detail-sub', (window.app && window.app.formatRealTimeFreeText ? window.app.formatRealTimeFreeText(d.free_from, d.free_until, d.next_event_type) : '')));
     }
   };
 

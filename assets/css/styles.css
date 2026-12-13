@@ -1859,7 +1859,8 @@ img {
   border: 1px solid #f8d9de
 }
 
-.card-occupancy-info.kosong {
+.card-occupancy-info.kosong,
+.card-occupancy-info.sebagian {
   background: var(--green-bg);
   color: #16714f;
   border: 1px solid #c8efdd
@@ -4194,7 +4195,8 @@ textarea:focus {
   margin: 5px 0 7px !important;
 }
 
-.card-occupancy-info.kosong {
+.card-occupancy-info.kosong,
+.card-occupancy-info.sebagian {
   background: #E8F8F0 !important;
   border: 1px solid #D2F2E2 !important;
 }
@@ -4204,10 +4206,10 @@ textarea:focus {
   border: 1px solid #FCD4DA !important;
 }
 
-.card-occupancy-info.sebagian {
+/* .card-occupancy-info.sebagian {
   background: #FFFBEB !important;
   border: 1px solid #FDE68A !important;
-}
+} */
 
 .card-occupancy-info .occupancy-title {
   font-weight: 700 !important;
@@ -4235,10 +4237,10 @@ textarea:focus {
 }
 
 .card-status-dot.amber {
-  background: #D97706 !important;
+  background: #16A34A !important;
 }
 
-.card-occupancy-info.kosong .occupancy-title {
+.card-occupancy-info.kosong .occupancy-title{
   color: #16A34A !important;
 }
 
@@ -4246,9 +4248,9 @@ textarea:focus {
   color: #DC2626 !important;
 }
 
-.card-occupancy-info.sebagian .occupancy-title {
+/* .card-occupancy-info.sebagian .occupancy-title {
   color: #B45309 !important;
-}
+} */
 
 .slot-free-chip {
   display: inline-flex;

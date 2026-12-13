@@ -430,7 +430,7 @@ $loginUrl = 'index.php?controller=auth&action=login';
                   ?>
                   <?php if ($status === 'sebagian'): ?>
                     <div class="occupancy-title">
-                      <span class="card-status-dot amber"></span>
+                      <span class="card-status-dot green"></span>
                       <span>Ada Slot Kosong (<?= $bookableSlots ?> slot) &middot; <?= count($sessions) ?> sesi</span>
                     </div>
                     <div class="occupancy-detail-sub"><?= $esc($formatFreeRanges($freeRanges)) ?></div>
