@@ -81,6 +81,8 @@ $flash = $_SESSION['flash'] ?? null;
 unset($_SESSION['flash']);
 $old = $_SESSION['activity_old'] ?? [];
 unset($_SESSION['activity_old']);
+$savedKey = (string) ($_SESSION['activity_saved_key'] ?? '');   // diisi controller hanya setelah jurnal BERHASIL disimpan
+unset($_SESSION['activity_saved_key']);
 
 // Sesi terpilih: target URL/isian lama, jika tidak ada pilih yang sedang berlangsung, jika tidak yang pertama
 $selectedKey = $old['session'] ?? ($hasValidTarget && $targetSession ? $targetSession['key'] : '');
@@ -177,7 +179,8 @@ require_once __DIR__ . '/../components/navbar.php';
           class="alert alert-warning d-flex align-items-center gap-2 mb-3 <?= $isSusulanMode ? '' : 'd-none' ?>"
           role="alert">
           <i class="bi bi-clock-history"></i>
-          <span id="susulanNoticeText"><?= $isSusulanMode ? $esc('Pengisian Jurnal Susulan · ' . $formatIndoDate($selectedDate)) : '' ?></span>
+          <span
+            id="susulanNoticeText"><?= $isSusulanMode ? $esc('Pengisian Jurnal Susulan · ' . $formatIndoDate($selectedDate)) : '' ?></span>
         </div>
 
         <div class="activity-form-heading">
@@ -195,7 +198,8 @@ require_once __DIR__ . '/../components/navbar.php';
           <div class="activity-form-body">
 
             <!-- Special Notice: The Override Mechanism -->
-            <div id="realtimeStatusNotice" class="override-notice-box activity-status-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
+            <div id="realtimeStatusNotice"
+              class="override-notice-box activity-status-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
               <div class="notice-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <circle cx="12" cy="12" r="10"></circle>
@@ -215,8 +219,8 @@ require_once __DIR__ . '/../components/navbar.php';
             <div class="form-row-2col">
               <div class="form-group">
                 <label class="form-label" for="reportClass">Kelas Mahasiswa</label>
-                <input type="text" id="reportClass" class="form-control"
-                  value="<?= $esc($userClass ?? '-') ?>" disabled>
+                <input type="text" id="reportClass" class="form-control" value="<?= $esc($userClass ?? '-') ?>"
+                  disabled>
               </div>
               <div class="form-group">
                 <label class="form-label" for="reportRoomSelect">Ruang Kuliah</label>
@@ -270,7 +274,8 @@ require_once __DIR__ . '/../components/navbar.php';
             </div>
 
             <div class="form-group">
-              <label class="form-label" for="reportJamMahasiswaKeluar">Jam Selesai Kelas / Mahasiswa Keluar (WIB)</label>
+              <label class="form-label" for="reportJamMahasiswaKeluar">Jam Selesai Kelas / Mahasiswa Keluar
+                (WIB)</label>
               <input type="time" id="reportJamMahasiswaKeluar" name="student_leaving" class="form-control"
                 value="<?= $esc($old['student_leaving'] ?? '') ?>" required>
             </div>
@@ -322,14 +327,14 @@ require_once __DIR__ . '/../components/navbar.php';
 
             <div class="form-group">
               <label class="form-label" for="reportCatatanMateri">Materi Perkuliahan & Catatan Jurnal</label>
-              <input type="text" id="reportCatatanMateri" name="description" class="form-control"
-                maxlength="2000" required
-                placeholder="Contoh: Implementasi State Management SPA dan Event Bubbling pada Frontend..."
+              <input type="text" id="reportCatatanMateri" name="description" class="form-control" maxlength="2000"
+                required placeholder="Contoh: Implementasi State Management SPA dan Event Bubbling pada Frontend..."
                 value="<?= $esc($old['description'] ?? '') ?>">
             </div>
 
             <!-- PROMINENT MAHASISWA BUBAR TRIGGER SECTION (KF-07) -->
-            <div id="bubarActionCard" class="bubar-action-card activity-bubar-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
+            <div id="bubarActionCard"
+              class="bubar-action-card activity-bubar-callout <?= $isSusulanMode ? 'd-none' : '' ?>">
               <div class="bubar-header">
                 <div class="bubar-badge-icon">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.2">
@@ -407,7 +412,40 @@ require_once __DIR__ . '/../components/navbar.php';
     const susulanBox = document.getElementById('susulanNoticeBox');
     const susulanText = document.getElementById('susulanNoticeText');
     const title = document.getElementById('reportModalRoomTitle');
+    const catatanInput = document.getElementById('reportCatatanMateri');
     const todayWib = <?= json_encode($today) ?>;
+
+    const draftKey = function () {
+      return 'activity_draft_description_' + (sessionSel.value || 'default');
+    };
+
+    const DRAFT_PREFIX = 'activity_draft_description_';
+    const safeStorage = {
+      get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { } },
+      remove: function (k) { try { localStorage.removeItem(k); } catch (e) { } }
+    };
+
+    // Draft dihapus HANYA setelah server memastikan jurnal tersimpan (bukan saat tombol submit ditekan)
+    const savedKey = <?= json_encode($savedKey) ?>;
+    if (savedKey) safeStorage.remove(DRAFT_PREFIX + savedKey);
+
+    if (catatanInput) {
+      if (savedKey) {
+        // Jurnal baru saja tersimpan: tidak ada draft yang perlu dipulihkan atau disalin
+      } else if (catatanInput.value.trim()) {
+        // Isian dari server (mis. setelah validasi gagal): salin ke draft supaya tetap ada saat refresh
+        safeStorage.set(draftKey(), catatanInput.value);
+      } else {
+        const saved = safeStorage.get(draftKey());
+        if (saved) catatanInput.value = saved;
+      }
+
+      // Simpan setiap kali user mengetik
+      catatanInput.addEventListener('input', function () {
+        safeStorage.set(draftKey(), catatanInput.value);
+      });
+    }
 
     function apply(fromUserChange) {
       const opt = sessionSel.options[sessionSel.selectedIndex];
@@ -445,6 +483,10 @@ require_once __DIR__ . '/../components/navbar.php';
       title.textContent = 'Activity Control ' + opt.dataset.room;
       roomSel.value = opt.dataset.roomId;
       classInput.value = opt.dataset.class || '-';
+      if (catatanInput && fromUserChange) {
+        const saved = safeStorage.get(draftKey());
+        catatanInput.value = saved || '';
+      }
 
       // Usulan jam dosen = jam jadwal. Dari pilihan baru: selalu diganti; saat awal: hanya jika kosong.
       if (fromUserChange || !enterInput.value) enterInput.value = opt.dataset.start;

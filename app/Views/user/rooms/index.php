@@ -430,7 +430,7 @@ $loginUrl = 'index.php?controller=auth&action=login';
                   ?>
                   <?php if ($status === 'sebagian'): ?>
                     <div class="occupancy-title">
-                      <span class="card-status-dot amber"></span>
+                      <span class="card-status-dot green"></span>
                       <span>Ada Slot Kosong (<?= $bookableSlots ?> slot) &middot; <?= count($sessions) ?> sesi</span>
                     </div>
                     <div class="occupancy-detail-sub"><?= $esc($formatFreeRanges($freeRanges)) ?></div>
@@ -626,7 +626,7 @@ $loginUrl = 'index.php?controller=auth&action=login';
         <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
         <!-- Aksinya diisi oleh anggota lain (modal peminjaman). Hanya tampil kalau ruangan kosong. -->
         <button type="button" class="btn btn-sm btn-primary" data-action="borrow-room" data-field="borrow">
-          Peminjaman Ruang Sekarang
+          Pinjam Ruang Sekarang
         </button>
       </div>
 

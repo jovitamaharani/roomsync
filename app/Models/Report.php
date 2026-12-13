@@ -31,6 +31,7 @@ class Report
         'hadir' => 'Hadir Tepat Waktu',
         'hadir_asisten' => 'Hadir dengan Asisten',
         'tidak_hadir' => 'Dosen Tidak Hadir',
+        'terlambat' => 'Terlambat'
     ];
 
     public function __construct($db)
@@ -119,7 +120,7 @@ class Report
         $sessions = $this->buildSessions($user);
         if ($onlyNeedingReport) {
             $sessions = array_values(array_filter($sessions, function ($s) {
-                return !$s['reported'];
+                return !$s['reported'] || ($s['in_progress'] && empty($s['dismissed']));
             }));
         }
         return $sessions;

@@ -194,6 +194,9 @@ document.addEventListener('DOMContentLoaded', function () {
         const exact = (value) => {
             return value ? '^\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$' : '';
         };
+    const exactToken = (value) => {
+        return value ? '(?:^|\\/)\\s*' + value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*(?:$|\\/)' : '';
+    };
 
         let isApplyingFilters = false;
         const applyFilters = () => {

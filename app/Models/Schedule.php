@@ -120,7 +120,10 @@ class Schedule
     {
         $query = "SELECT (s.room_id = :room_id) AS room_conflict,
                         (s.lecturer_id = :lecturer_id) AS lecturer_conflict,
-                        (s.student_class_id = :student_class_id) AS class_conflict
+                        (s.student_class_id = :student_class_id) AS class_conflict,
+                        s.course_id,
+                        s.start_time,
+                        s.end_time
                 FROM " . $this->table . " s
                 JOIN student_class sc ON sc.id = s.student_class_id
                 WHERE s.semester = :semester
@@ -160,10 +163,17 @@ class Schedule
 
         $messages = [];
         foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            if ($isTrue($row['room_conflict'])) {
+            // Izinkan kelas gabungan jika matkul, dosen, ruang, dan jam mulai-selesai sama persis
+            $isJointClass = strtolower((string) $row['course_id']) === strtolower((string) $d['course_id'])
+                && substr((string) $row['start_time'], 0, 5) === substr((string) $d['start_time'], 0, 5)
+                && substr((string) $row['end_time'], 0, 5) === substr((string) $d['end_time'], 0, 5)
+                && $isTrue($row['room_conflict'])
+                && $isTrue($row['lecturer_conflict']);
+
+            if ($isTrue($row['room_conflict']) && !$isJointClass) {
                 $messages['room'] = 'Ruang sudah dipakai pada hari dan jam tersebut.';
             }
-            if ($isTrue($row['lecturer_conflict'])) {
+            if ($isTrue($row['lecturer_conflict']) && !$isJointClass) {
                 $messages['lecturer'] = 'Dosen sudah mengajar pada hari dan jam tersebut.';
             }
             if ($isTrue($row['class_conflict'])) {
@@ -261,59 +271,72 @@ class Schedule
              (:semester, :day_of_week, :start_time, :end_time, :course_id, :lecturer_id, :student_class_id, :room_id)"
         );
 
-        foreach ($rows as $i => $d) {
-            $lineNo = $d['line_no'] ?? ($i + 2);
+        // Mode all-or-nothing: jika ada 1 baris gagal/bentrok, seluruh impor di-rollback
+        $this->conn->beginTransaction();
+        try {
+            foreach ($rows as $i => $d) {
+                $lineNo = $d['line_no'] ?? ($i + 2);
 
-            $courseId = $courseMap[strtolower(trim($d['course']))] ?? null;
-            if (!$courseId) {
-                $errors[] = "Baris {$lineNo}: Mata kuliah \"{$d['course']}\" tidak ditemukan.";
-                continue;
-            }
+                $courseId = $courseMap[strtolower(trim($d['course']))] ?? null;
+                if (!$courseId) {
+                    $errors[] = "Baris {$lineNo}: Mata kuliah \"{$d['course']}\" tidak ditemukan.";
+                    break;
+                }
 
-            $lecturerId = $lecturerMap[strtolower(trim($d['lecturer']))] ?? null;
-            if (!$lecturerId) {
-                $errors[] = "Baris {$lineNo}: Dosen \"{$d['lecturer']}\" tidak ditemukan.";
-                continue;
-            }
+                $lecturerId = $lecturerMap[strtolower(trim($d['lecturer']))] ?? null;
+                if (!$lecturerId) {
+                    $errors[] = "Baris {$lineNo}: Dosen \"{$d['lecturer']}\" tidak ditemukan.";
+                    break;
+                }
 
-            $classId = $classMap[strtolower(trim($d['kelas']))] ?? null;
-            if (!$classId) {
-                $errors[] = "Baris {$lineNo}: Kelas \"{$d['kelas']}\" tidak ditemukan.";
-                continue;
-            }
+                $classId = $classMap[strtolower(trim($d['kelas']))] ?? null;
+                if (!$classId) {
+                    $errors[] = "Baris {$lineNo}: Kelas \"{$d['kelas']}\" tidak ditemukan.";
+                    break;
+                }
 
-            $roomId = $roomMap[strtolower(trim($d['room']))] ?? null;
-            if (!$roomId) {
-                $errors[] = "Baris {$lineNo}: Ruang \"{$d['room']}\" tidak ditemukan atau tidak aktif.";
-                continue;
-            }
+                $roomId = $roomMap[strtolower(trim($d['room']))] ?? null;
+                if (!$roomId) {
+                    $errors[] = "Baris {$lineNo}: Ruang \"{$d['room']}\" tidak ditemukan atau tidak aktif.";
+                    break;
+                }
 
-            $payload = [
-                'semester' => $d['semester'],
-                'day_of_week' => $d['day_of_week'],
-                'start_time' => $d['start_time'],
-                'end_time' => $d['end_time'],
-                'course_id' => $courseId,
-                'lecturer_id' => $lecturerId,
-                'student_class_id' => $classId,
-                'room_id' => $roomId,
-            ];
+                $payload = [
+                    'semester' => $d['semester'],
+                    'day_of_week' => $d['day_of_week'],
+                    'start_time' => $d['start_time'],
+                    'end_time' => $d['end_time'],
+                    'course_id' => $courseId,
+                    'lecturer_id' => $lecturerId,
+                    'student_class_id' => $classId,
+                    'room_id' => $roomId,
+                ];
 
-            $conflicts = $this->findConflicts($payload);
-            if ($conflicts) {
-                $errors[] = "Baris {$lineNo}: " . implode(' ', $conflicts);
-                continue;
-            }
+                $conflicts = $this->findConflicts($payload);
+                if ($conflicts) {
+                    $errors[] = "Baris {$lineNo}: " . implode(' ', $conflicts);
+                    break;
+                }
 
-            try {
                 $this->bindData($insertStmt, $payload);
                 $insertStmt->execute();
                 $inserted++;
-            } catch (PDOException $e) {
-                $errors[] = "Baris {$lineNo}: Gagal disimpan (" . $e->getMessage() . ").";
             }
+
+            if (!empty($errors)) {
+                $this->conn->rollBack();
+                return ['inserted' => 0, 'errors' => $errors];
+            }
+
+            $this->conn->commit();
+        } catch (Throwable $e) {
+            if ($this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            $lineNo = isset($lineNo) ? $lineNo : 2;
+            return ['inserted' => 0, 'errors' => ["Baris {$lineNo}: Gagal disimpan (" . $e->getMessage() . ")."]];
         }
 
-        return ['inserted' => $inserted, 'errors' => $errors];
+        return ['inserted' => $inserted, 'errors' => []];
     }
 }

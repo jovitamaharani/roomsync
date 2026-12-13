@@ -27,7 +27,14 @@ class Room
                 ELSE 'Ganjil' END
           AND NOT EXISTS (
     SELECT 1 FROM occupancy_logs ol
-    WHERE ol.schedule_id = t.id
+    WHERE (
+        ol.schedule_id = t.id
+        OR (
+            ol.room_id = t.room_id
+            AND ol.schedule_id IS NOT NULL
+            AND ol.start_time = ({$today} + t.start_time)
+        )
+    )
       AND ol.start_time >= {$today}
       AND ol.start_time <  {$today} + 1
       AND ol.end_time IS NOT NULL
@@ -96,7 +103,7 @@ class Room
             SELECT ol.end_time::time AS end_time FROM occupancy_logs ol
             WHERE ol.room_id = r.id
               AND ol.start_time >= {$today}
-              AND ol.start_time < {$today} + 1
+              AND ol.start_time <  {$today} + 1
               AND ol.end_time IS NOT NULL
               AND ol.end_time <= {$now}
         ) x
@@ -336,6 +343,11 @@ class Room
         AND s.semester::text = CASE
         WHEN EXTRACT(MONTH FROM (NOW() AT TIME ZONE 'Asia/Jakarta')) BETWEEN 1 AND 6
         THEN 'Genap' ELSE 'Ganjil' END
+        AND NOT EXISTS (
+    SELECT 1 FROM reports rp
+    WHERE rp.schedule_id = s.id
+      AND rp.report_date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+) AS is_reported
          ORDER BY s.day_of_week ASC, s.start_time ASC"
         );
         $stmt->execute();
@@ -350,6 +362,7 @@ class Room
                 'code' => $row['code'],
                 'lecturer' => $row['lecturer'],
                 'classroom' => $row['classroom'],
+                'is_reported' => in_array($row['is_reported'], [true, 't', 'true', 1, '1'], true)
             ];
         }
         return $byRoom;

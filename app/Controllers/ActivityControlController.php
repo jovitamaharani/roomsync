@@ -149,7 +149,7 @@ class ActivityControlController
 
         try {
             $this->reportModel->saveReport($session, $user, $data);
-            $this->back('success', 'Laporan berhasil disimpan.');
+            $this->back('success', 'Laporan berhasil disimpan.', $_POST);
         } catch (DomainException $e) {
             $this->back('error', $e->getMessage(), $_POST, $targetScheduleId, $targetDate);
         } catch (PDOException $e) {
@@ -170,8 +170,18 @@ class ActivityControlController
     // POST: konfirmasi mahasiswa bubar (ruangan langsung kosong)
     public function dismiss()
     {
-        $this->requirePost();
+        $ajax = $this->wantsJson();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Auth::verifyCsrf($_POST['csrf_token'] ?? '')) {
+            $msg = 'Permintaan tidak valid. Muat ulang halaman lalu coba lagi.';
+            $ajax ? $this->json(false, $msg, 400) : $this->back('error', $msg);
+        }
+
         $user = Auth::user();
+        if (!Report::canReport($user)) {
+            $msg = 'Hanya Ketua Kelas yang dapat mengonfirmasi mahasiswa bubar.';
+            $ajax ? $this->json(false, $msg, 403) : $this->back('error', $msg);
+        }
 
         $reportDate = trim((string) ($_POST['report_date'] ?? ''));
         $sessionKey = trim((string) ($_POST['session'] ?? ''));
@@ -183,16 +193,34 @@ class ActivityControlController
         }
         $session = $this->reportModel->findSession($user, $sessionKey, $reportDate !== '' ? $reportDate : null);
         if (!$session) {
-            $this->back('error', 'Sesi tidak ditemukan atau Anda tidak berhak mengonfirmasinya.');
+            $msg = 'Sesi tidak ditemukan atau Anda tidak berhak mengonfirmasinya.';
+            $ajax ? $this->json(false, $msg, 403) : $this->back('error', $msg);
         }
 
         try {
             $time = $this->reportModel->dismiss($session, $user);
+            $msg = "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong. Jangan lupa mengisi jurnal laporan.";
+            if ($ajax) {
+                $this->json(true, $msg, 200, ['time' => $time]);
+            }
             $old = $_POST;
             $old['student_leaving'] = $time;
-            $this->back('success', "Mahasiswa bubar dikonfirmasi pukul $time. Ruangan sekarang berstatus Kosong. Jangan lupa mengisi jurnal laporan.", $old);
+            $this->back('success', $msg, $old);
         } catch (DomainException $e) {
-            $this->back('error', $e->getMessage(), $_POST);
+            $ajax ? $this->json(false, $e->getMessage(), 409) : $this->back('error', $e->getMessage());
         }
+    }
+
+    private function wantsJson()
+    {
+        return strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
+    }
+
+    private function json($ok, $message, $status = 200, array $extra = [])
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=UTF-8');
+        echo json_encode(array_merge(['ok' => $ok, 'message' => $message], $extra));
+        exit;
     }
 }

@@ -337,6 +337,12 @@ include __DIR__ . '/../components/sidebar.php';
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
+                    <?php if (!empty($flash) && ($flash['target'] ?? '') === 'import'): ?>
+                        <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                            <?= htmlspecialchars($flash['message']); ?>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                        </div>
+                    <?php endif; ?>
                     <div class="alert alert-info py-2">
                         Gunakan template resmi agar format kolom sesuai.
                         <a href="assets/templates/template_jadwal.xlsx" class="fw-bold alert-link" download>Unduh
@@ -359,11 +365,12 @@ include __DIR__ . '/../components/sidebar.php';
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             const flash = <?= json_encode($flash, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
-            ['addModal', 'editModal'].forEach(function (id) {
+            ['addModal', 'editModal', 'importModal'].forEach(function (id) {
                 const modalEl = document.getElementById(id);
                 if (!modalEl) return;
                 modalEl.addEventListener('hidden.bs.modal', function () {
-                    modalEl.querySelectorAll('.alert').forEach(function (alertEl) {
+                    const selector = id === 'importModal' ? '.alert-danger' : '.alert';
+                    modalEl.querySelectorAll(selector).forEach(function (alertEl) {
                         alertEl.remove();
                     });
                 });
@@ -518,13 +525,17 @@ include __DIR__ . '/../components/sidebar.php';
             });
 
             // ===== Setelah validasi server gagal: buka lagi modal dengan input sebelumnya =====
-            if (flash && flash.type === 'error' && flash.old && Object.keys(flash.old).length) {
-                if (flash.target === 'add') {
-                    fillForm(document.getElementById('formTambahJadwal'), flash.old);
-                    showModal('addModal');
-                } else if (flash.target === 'edit') {
-                    fillForm(document.getElementById('formEditJadwal'), flash.old);
-                    showModal('editModal');
+            if (flash && flash.type === 'error') {
+                if (flash.target === 'import') {
+                    showModal('importModal');
+                } else if (flash.old && Object.keys(flash.old).length) {
+                    if (flash.target === 'add') {
+                        fillForm(document.getElementById('formTambahJadwal'), flash.old);
+                        showModal('addModal');
+                    } else if (flash.target === 'edit') {
+                        fillForm(document.getElementById('formEditJadwal'), flash.old);
+                        showModal('editModal');
+                    }
                 }
             }
         });

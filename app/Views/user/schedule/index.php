@@ -46,6 +46,36 @@ $fromSchedules = static function (string $key) use ($schedules): array {
 $roomOptions = !empty($filterOptions['rooms']) ? $filterOptions['rooms'] : $fromSchedules('room');
 $classOptions = !empty($filterOptions['classes']) ? $filterOptions['classes'] : $fromSchedules('classroom');
 
+// Gabungkan jadwal kelas gabungan (hari, jam, ruang, matkul, dosen, status sama) menjadi 1 baris
+$groupedSchedules = [];
+foreach ($schedules as $s) {
+  $status = $computeStatus($s);
+  $key = implode('|', [
+    (int) ($s['day_of_week'] ?? 0),
+    substr((string) ($s['start_time'] ?? ''), 0, 5),
+    substr((string) ($s['end_time'] ?? ''), 0, 5),
+    strtolower(trim((string) ($s['room'] ?? ''))),
+    strtolower(trim((string) ($s['course'] ?? ''))),
+    strtolower(trim((string) ($s['lecturer'] ?? ''))),
+    $status,
+  ]);
+  if (!isset($groupedSchedules[$key])) {
+    $groupedSchedules[$key] = $s;
+    $groupedSchedules[$key]['_classes'] = [];
+  }
+  $cls = trim((string) ($s['classroom'] ?? ''));
+  if ($cls !== '' && !in_array($cls, $groupedSchedules[$key]['_classes'], true)) {
+    $groupedSchedules[$key]['_classes'][] = $cls;
+  }
+}
+foreach ($groupedSchedules as &$gs) {
+  if (!empty($gs['_classes'])) {
+    natsort($gs['_classes']);
+    $gs['classroom'] = implode('/', $gs['_classes']);
+  }
+}
+unset($gs);
+
 $normalize = static fn(string $v): string => strtolower(preg_replace('/[^a-z0-9]/i', '', $v));
 
 $initialRoom = '';
@@ -185,7 +215,7 @@ $emptyMsg = (int) date('N') >= 6
               </tr>
             </thead>
             <tbody>
-              <?php foreach ($schedules as $s):
+              <?php foreach ($groupedSchedules as $s):
                 $status = $computeStatus($s);
                 $badge = $statusClass[$status] ?? 'is-belum';
                 $jam = substr((string) ($s['start_time'] ?? ''), 0, 5) . ' - ' . substr((string) ($s['end_time'] ?? ''), 0, 5);
