@@ -545,6 +545,16 @@ document.addEventListener('DOMContentLoaded', function () {
     return node;
   };
 
+const formatFreeRangesText = function (ranges) {
+  if (!Array.isArray(ranges) || ranges.length === 0) return '';
+  const parts = ranges.slice(0, 2).map(function (rg) {
+    return fmtDot(rg.start) + ' - ' + fmtDot(rg.end);
+  });
+  let text = 'Tersedia: ' + parts.join(', ') + ' WIB';
+  if (ranges.length > 2) text += ' (+' + (ranges.length - 2) + ' celah)';
+  return text;
+};
+
   const cards = Array.from(grid.querySelectorAll('.room-card'));
   const dateInput = document.getElementById('filterTanggal');
   const state = {
@@ -893,7 +903,8 @@ document.addEventListener('DOMContentLoaded', function () {
           applyRoomPayload(payload);
           render();
         })
-        .catch(() => {
+        .catch((err) => {
+          console.error('[room] handleDateChange:', err);
           if (seq !== fetchSeq) return;
           updateModeBadge(state.date);
           if (window.app && typeof window.app.showToast === 'function') {

@@ -114,6 +114,9 @@ $currentUserClassId = (string) ($user['class_id'] ?? '');
             <tbody id="auditLogTableBody">
               <?php foreach ($logs as $log):
                 $source = (string) ($log['source'] ?? 'other');
+                if ($source === 'schedule'){
+                  continue;
+                }
                 $badge = $sourceBadge[$source] ?? $sourceBadge['other'];
                 $ongoing = $isTrue($log['is_ongoing'] ?? false);
 

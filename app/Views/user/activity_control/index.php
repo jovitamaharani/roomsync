@@ -67,6 +67,9 @@ try {
         if (!$exists) {
           array_unshift($sessions, $targetSession);
         }
+        if (!$hasSessions){
+          $old = [];
+        }
       }
     }
   }
