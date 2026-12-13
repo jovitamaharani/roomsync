@@ -49,7 +49,15 @@ $jsonFlags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_
     <div class="footer-main">
       <section class="footer-brand" aria-label="Tentang RIMORA">
         <a class="footer-brand-link" href="<?= htmlspecialchars($urlBeranda) ?>" aria-label="RIMORA - Halaman Utama">
-          <span class="footer-brand-mark"><i class="bi bi-buildings-fill" aria-hidden="true"></i></span>
+          <span class="footer-brand-mark">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true">
+              <path d="M3 9.5L12 3L21 9.5V20C21 20.5523 20.5523 21 20 21H4C3.44772 21 3 20.5523 3 20V9.5Z"
+                stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9 15C9 13.3431 10.3431 12 12 12C13.6569 12 15 13.3431 15 15" stroke="white" stroke-width="2"
+                stroke-linecap="round" />
+            </svg>
+          </span>
           <span><strong>RIMORA</strong><small>POLITEKNIK NEGERI MALANG</small></span>
         </a>
         <p>Sistem Informasi Ketersediaan<br>dan Alokasi Ruang</p>
