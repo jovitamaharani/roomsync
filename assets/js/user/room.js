@@ -509,6 +509,58 @@ document.addEventListener('DOMContentLoaded', function () {
       renderDay(targetDay <= DAY_COUNT ? targetDay : 1);   // buka di tab hari terpilih/hari ini (akhir pekan: Senin)
     });
   }
+
+// Link men-trigger modal detail jika ada id di link (cth: index.php?controller=user&view=rooms&room=<room_id>).
+// ID tidak valid/salah langsung redirect ke halaman utama ruang.
+  const buildRoomLink = function (roomId) {
+    const url = new URL(window.location.href);
+    url.search = '';   // buang filter tanggal/keyword lama, link jadi bersih per-ruang
+    url.hash = '';
+    url.searchParams.set('controller', 'user');
+    url.searchParams.set('view', 'rooms');
+    url.searchParams.set('room', roomId);
+    return url.toString();
+  };
+
+  document.querySelectorAll('[data-copy-room]').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();   // cegah klik ini ikut membuka modal (tombolnya di dalam kartu)
+      const link = buildRoomLink(btn.dataset.copyRoom);
+
+      const onCopied = function () {
+        if (window.app && typeof window.app.showToast === 'function') {
+          window.app.showToast('Tautan disalin ke clipboard.', 'success');
+        }
+      };
+      const fallback = function () {
+        prompt('Salin tautan ini:', link);   // fallback kalau clipboard API diblokir / bukan HTTPS
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(link).then(onCopied).catch(fallback);
+      } else {
+        fallback();
+      }
+    });
+  });
+
+  // Buka modal detail otomatis bila URL membawa ?room=<id>
+  (function openRoomFromQuery() {
+    if (!detailEl) return;
+    const targetRoomId = new URLSearchParams(window.location.search).get('room');
+    if (!targetRoomId) return;
+
+    const card = Array.from(document.querySelectorAll('.room-card')).find(function (c) {
+      return c.dataset.roomId === targetRoomId;
+    });
+    if (!card) return;
+
+    activeCard = card;   // dipakai show.bs.modal bila relatedTarget tidak ada
+    const selector = '[data-bs-toggle="modal"][data-bs-target="#modalRoomDetail"]';
+    const trigger = card.matches(selector) ? card : card.querySelector(selector);
+    bootstrap.Modal.getOrCreateInstance(detailEl).show(trigger || undefined);
+  })();
 });
 
 // ===================== Filter, pencarian, dan pagination =====================
