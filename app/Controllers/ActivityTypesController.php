@@ -1,6 +1,6 @@
 <?php
 require_once __DIR__ . "/../../Config/database.php";
-require_once __DIR__ . "/../Models/ActivityType.php";
+require_once __DIR__ . "/../Models/ActivityTypes.php";
 
 class ActivityTypesController
 {
@@ -43,7 +43,7 @@ class ActivityTypesController
     public function index()
     {
         $activityTypes = $this->activityTypeModel->getAll();
-        require_once __DIR__ . "/../Views/activityTypes/index.php";
+        require_once __DIR__ . "/../Views/admin/activity_types/index.php";
     }
 
     public function store()

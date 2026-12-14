@@ -1,6 +1,6 @@
 <?php
 require_once "Config/database.php";
-require_once "Config/WhatsApp.php";
+require_once "Config/Whatsapp.php";
 require_once "app/Models/Booking.php";
 
 date_default_timezone_set('Asia/Jakarta');
@@ -219,9 +219,10 @@ class BookingController
 
     public function index()
     {
-        $bookings = $this->bookingModel->getAll();
-        $rooms = $this->bookingModel->getActiveRooms();
-        require_once "app/Views/user/booking/index.php";
+        // Halaman daftar booking terpisah sudah tidak dipakai; form peminjaman
+        // diakses dari modal di halaman ruangan. Arahkan ke sana agar tidak 500.
+        header('Location: index.php?controller=user&view=rooms');
+        exit;
     }
 
     public function availableRooms()
