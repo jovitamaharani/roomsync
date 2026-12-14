@@ -71,8 +71,15 @@ switch ($view) {
 
     case 'room_detail':
     case 'room-detail':
-        require_once __DIR__ . '/room_detail/index.php';
-        break;
+        // View terpisah tidak ada; halaman ruangan otomatis membuka modal detail
+        // lewat parameter ?room=<id>. Redirect agar tautan lama tetap berfungsi.
+        $roomId = trim((string) ($_GET['id'] ?? ''));
+        $roomUrl = 'index.php?controller=user&view=rooms';
+        if ($roomId !== '') {
+            $roomUrl .= '&room=' . rawurlencode($roomId);
+        }
+        header('Location: ' . $roomUrl);
+        exit;
 
     case 'login':
         require_once __DIR__ . '/login/index.php';
