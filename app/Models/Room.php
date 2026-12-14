@@ -333,7 +333,12 @@ class Room
                 co.name    AS course,
                 co.kode_mk AS code,
                 l.name     AS lecturer,
-                sc.name    AS classroom
+                sc.name    AS classroom,
+                NOT EXISTS (
+                    SELECT 1 FROM reports rp
+                    WHERE rp.schedule_id = s.id
+                      AND rp.report_date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+                ) AS is_reported
          FROM schedules s
          JOIN courses co       ON co.id = s.course_id
          JOIN lecturers l      ON l.id  = s.lecturer_id
@@ -343,11 +348,6 @@ class Room
         AND s.semester::text = CASE
         WHEN EXTRACT(MONTH FROM (NOW() AT TIME ZONE 'Asia/Jakarta')) BETWEEN 1 AND 6
         THEN 'Genap' ELSE 'Ganjil' END
-        AND NOT EXISTS (
-    SELECT 1 FROM reports rp
-    WHERE rp.schedule_id = s.id
-      AND rp.report_date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
-) AS is_reported
          ORDER BY s.day_of_week ASC, s.start_time ASC"
         );
         $stmt->execute();
